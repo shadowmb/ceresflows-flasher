@@ -2,6 +2,20 @@
 
 All notable changes to **CeresFlows Firmware Flasher** are documented in this file.
 
+## [1.2.0] - 10-12-2026
+### Added
+- **Table & Cards view toggle** in Boards & Dossiers (persisted in browser).
+- **Multi-criteria filters & sorting** in Boards & Dossiers: filter by family, logic voltage (`3.3V` / `5V`), bus/capability (`WiFi`, `Modbus`, `I2C`, `SPI`, `OTA`), and minimum Flash; sort by Name, Flash, RAM, Clock, or Command count.
+
+### Changed
+- Default UI language is now **English (`en`)**.
+- All modals (Board Dossier, Package Manager, Drivers & Help, Changelog) no longer close when clicking outside the dialog.
+
+### Fixed
+- Library Manager search now uses `--omit-releases-details` (fast JSON) and ranks exact/prefix name matches first (e.g. `ArduinoJson` on `Json`).
+- Fixed "Open drivers/ folder" on Windows using `cmd /c start` so Explorer opens in the foreground.
+- Fixed language switching caching (`Cache-Control: no-store` on `/api/locales/`).
+
 ## [1.1.3] - 10-12-2026
 ### Added
 - Dynamic version badge in the top bar with a clickable Changelog viewer (`CHANGELOG.md`).

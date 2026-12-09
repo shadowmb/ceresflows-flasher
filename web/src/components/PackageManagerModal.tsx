@@ -42,6 +42,7 @@ export const PackageManagerModal: React.FC<Props> = ({
   const [catalogLibs, setCatalogLibs] = useState<CatalogLibrary[]>([]);
   const [searchQ, setSearchQ] = useState('');
   const [searchResults, setSearchResults] = useState<SearchLibraryResult[]>([]);
+  const [hasSearched, setHasSearched] = useState(false);
   const [searching, setSearching] = useState(false);
   const zipRef = useRef<HTMLInputElement>(null);
 
@@ -66,9 +67,10 @@ export const PackageManagerModal: React.FC<Props> = ({
   const handleSearch = async () => {
     if (!searchQ.trim()) return;
     setSearching(true);
+    setHasSearched(true);
     try {
       const res = await api.searchLibraries(searchQ.trim());
-      setSearchResults(res || []);
+      setSearchResults(Array.isArray(res) ? res : []);
     } finally {
       setSearching(false);
     }
@@ -82,11 +84,8 @@ export const PackageManagerModal: React.FC<Props> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4" onClick={onClose}>
-      <div
-        className="w-full max-w-3xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl max-h-[88vh] flex flex-col overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+      <div className="w-full max-w-3xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl max-h-[88vh] flex flex-col overflow-hidden">
         <div className="p-5 border-b border-slate-800 flex items-start justify-between gap-4">
           <div>
             <h2 className="text-lg font-bold text-white flex items-center gap-2">
@@ -218,8 +217,17 @@ export const PackageManagerModal: React.FC<Props> = ({
               </div>
               <p className="text-[11px] text-slate-500">{t('packages.local_libs_note')}</p>
 
+              {hasSearched && !searching && searchResults.length === 0 && (
+                <div className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">
+                  {t('packages.lib_no_results')}
+                </div>
+              )}
+
               {searchResults.length > 0 && (
                 <div className="space-y-2 border border-emerald-500/30 bg-emerald-950/10 rounded-xl p-3">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+                    {t('packages.lib_results_title', { count: searchResults.length })}
+                  </div>
                   {searchResults.map((r) => (
                     <div key={r.name} className="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-slate-800/60 last:border-0">
                       <div className="min-w-0">

@@ -31,7 +31,7 @@ export const api = {
   getStatus: () => request<OperationStatus>('/api/status'),
   listLocales: () => request<LocaleMeta[]>('/api/locales'),
   getLocale: async (code: string): Promise<Record<string, unknown>> => {
-    const res = await fetch(`/api/locales/${encodeURIComponent(code)}`);
+    const res = await fetch(`/api/locales/${encodeURIComponent(code)}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(`Locale ${code} not found`);
     return res.json();
   },

@@ -359,14 +359,8 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
       <DriversModal open={showDrivers} onClose={() => setShowDrivers(false)} />
 
       {showChangelog && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4"
-          onClick={() => setShowChangelog(false)}
-        >
-          <div
-            className="w-full max-w-2xl max-h-[82vh] bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+          <div className="w-full max-w-2xl max-h-[82vh] bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
               <h2 className="text-base font-bold text-white flex items-center gap-2">
                 <History className="w-4 h-4 text-emerald-400" /> Changelog (v{bootstrap?.branding.version})
@@ -396,7 +390,7 @@ export const App: React.FC = () => {
   }, []);
 
   return (
-    <I18nProvider defaultLang={bootstrap?.branding.default_locale || 'bg'}>
+    <I18nProvider defaultLang={bootstrap?.branding.default_locale || 'en'}>
       <Shell bootstrap={bootstrap} />
     </I18nProvider>
   );

@@ -99,7 +99,20 @@
     "commands": "Поддържани Firmware команди",
     "features": "Функции на Firmware",
     "profile": "Профил",
-    "bg_download_note": "Свалянето върви на заден план — рефреш на страницата няма да го прекъсне."
+    "bg_download_note": "Свалянето върви на заден план — рефреш на страницата няма да го прекъсне.",
+    "view_cards": "Карти",
+    "view_table": "Таблица",
+    "filter_voltage": "Волтаж",
+    "filter_bus": "Шина / Функция",
+    "filter_flash": "Мин. Флаш",
+    "sort_by": "Сортиране",
+    "sort_name": "Име (A-Z)",
+    "sort_flash": "Флаш (най-голям)",
+    "sort_ram": "RAM (най-голяма)",
+    "sort_clock": "Честота (MHz)",
+    "sort_commands": "Брой команди",
+    "actions": "Действия",
+    "reset_filters": "Изчисти филтрите"
   },
   "packages": {
     "title": "Управление на пакети",
@@ -115,6 +128,8 @@
     "cache_size": "Build кеш",
     "lib_search_placeholder": "Търси в Arduino Library Manager (напр. Adafruit_BME280, OneWire)...",
     "lib_search_btn": "Търси",
+    "lib_no_results": "Няма намерени библиотеки в Arduino Library Manager за това търсене.",
+    "lib_results_title": "Резултати от Library Manager ({{count}})",
     "import_zip": "Импортирай .zip библиотека",
     "local_libs_note": "Можете също да поставяте собствени библиотеки директно като папки в локалната директория libraries/.",
     "cli_missing": "Липсва arduino-cli в папка bin/. Стартирайте билд скрипта или поставете arduino-cli в bin/."

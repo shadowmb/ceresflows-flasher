@@ -99,7 +99,20 @@
     "commands": "Supported Firmware Commands",
     "features": "Firmware Features",
     "profile": "Profile",
-    "bg_download_note": "Download runs in the background — refreshing the page will not interrupt it."
+    "bg_download_note": "Download runs in the background — refreshing the page will not interrupt it.",
+    "view_cards": "Cards",
+    "view_table": "Table",
+    "filter_voltage": "Voltage",
+    "filter_bus": "Bus / Feature",
+    "filter_flash": "Min Flash",
+    "sort_by": "Sort by",
+    "sort_name": "Name (A-Z)",
+    "sort_flash": "Flash (High → Low)",
+    "sort_ram": "RAM (High → Low)",
+    "sort_clock": "Clock (MHz)",
+    "sort_commands": "Commands (Most)",
+    "actions": "Actions",
+    "reset_filters": "Reset filters"
   },
   "packages": {
     "title": "Package Manager",
@@ -115,6 +128,8 @@
     "cache_size": "Build cache",
     "lib_search_placeholder": "Search Arduino Library Manager (e.g. Adafruit_BME280, OneWire)...",
     "lib_search_btn": "Search",
+    "lib_no_results": "No libraries found in Arduino Library Manager for this query.",
+    "lib_results_title": "Library Manager results ({{count}})",
     "import_zip": "Import .zip library",
     "local_libs_note": "You can also drop custom library folders directly into the local libraries/ directory.",
     "cli_missing": "arduino-cli binary was not found in bin/. Run the build script or place arduino-cli in bin/."

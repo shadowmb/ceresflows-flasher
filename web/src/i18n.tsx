@@ -30,7 +30,7 @@ function lookup(dict: Record<string, unknown>, path: string): string | undefined
 }
 
 export const I18nProvider: React.FC<{ defaultLang?: string; children: React.ReactNode }> = ({
-  defaultLang = 'bg',
+  defaultLang = 'en',
   children,
 }) => {
   const [locales, setLocales] = useState<LocaleMeta[]>([
@@ -49,9 +49,22 @@ export const I18nProvider: React.FC<{ defaultLang?: string; children: React.Reac
   }, []);
 
   useEffect(() => {
-    api.getLocale(lang).then(setDict).catch(() => {
-      api.getLocale('en').then(setDict).catch(() => {});
-    });
+    let active = true;
+    api
+      .getLocale(lang)
+      .then((loaded) => {
+        if (active) setDict(loaded);
+      })
+      .catch(() => {
+        if (active) {
+          api.getLocale('en').then((en) => {
+            if (active) setDict(en);
+          }).catch(() => {});
+        }
+      });
+    return () => {
+      active = false;
+    };
   }, [lang]);
 
   const setLang = (code: string) => {

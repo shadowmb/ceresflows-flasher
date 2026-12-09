@@ -621,12 +621,16 @@ func (m *Manager) SearchLibraries(ctx context.Context, query string) []SearchLib
 	if !ok || strings.TrimSpace(query) == "" {
 		return []SearchLibraryResult{}
 	}
+	// Ensure library index exists on fresh installations before searching
+	if _, err := os.Stat(filepath.Join(m.dataDir, "library_index.json")); os.IsNotExist(err) {
+		_ = exec.CommandContext(ctx, m.cliPath, m.baseArgs("lib", "update-index")...).Run()
+	}
 	// Strip .h if searching from a missing header error
 	cleanQ := strings.TrimSuffix(filepath.Base(strings.TrimSpace(query)), ".h")
-	cmd := exec.CommandContext(ctx, m.cliPath, m.baseArgs("lib", "search", cleanQ, "--format", "json")...)
+	cmd := exec.CommandContext(ctx, m.cliPath, m.baseArgs("lib", "search", cleanQ, "--omit-releases-details", "--format", "json")...)
 	out, err := cmd.Output()
 	if err != nil {
-		return nil
+		return []SearchLibraryResult{}
 	}
 	var parsed struct {
 		Libraries []struct {
@@ -639,21 +643,37 @@ func (m *Manager) SearchLibraries(ctx context.Context, query string) []SearchLib
 		} `json:"libraries"`
 	}
 	if err := json.Unmarshal(out, &parsed); err != nil {
-		return nil
+		return []SearchLibraryResult{}
 	}
-	res := []SearchLibraryResult{}
-	limit := 12
-	if len(parsed.Libraries) < limit {
-		limit = len(parsed.Libraries)
-	}
-	for i := 0; i < limit; i++ {
-		l := parsed.Libraries[i]
-		res = append(res, SearchLibraryResult{
+	lowerQ := strings.ToLower(cleanQ)
+	var exact, prefix, substr, other []SearchLibraryResult
+	for _, l := range parsed.Libraries {
+		item := SearchLibraryResult{
 			Name:          l.Name,
 			LatestVersion: l.Latest.Version,
 			Author:        l.Latest.Author,
 			Sentence:      l.Latest.Sentence,
-		})
+		}
+		ln := strings.ToLower(l.Name)
+		switch {
+		case ln == lowerQ:
+			exact = append(exact, item)
+		case strings.HasPrefix(ln, lowerQ):
+			prefix = append(prefix, item)
+		case strings.Contains(ln, lowerQ):
+			substr = append(substr, item)
+		default:
+			other = append(other, item)
+		}
+	}
+	res := make([]SearchLibraryResult, 0, 20)
+	for _, bucket := range [][]SearchLibraryResult{exact, prefix, substr, other} {
+		for _, item := range bucket {
+			res = append(res, item)
+			if len(res) >= 20 {
+				return res
+			}
+		}
 	}
 	return res
 }

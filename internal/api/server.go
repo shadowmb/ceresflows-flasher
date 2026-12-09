@@ -248,6 +248,7 @@ func (s *Server) handleGetLocale(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(raw)
 }
 
@@ -555,14 +556,17 @@ func (s *Server) handleOpenDriversFolder(w http.ResponseWriter, r *http.Request)
 		writeErr(w, http.StatusMethodNotAllowed, "POST required")
 		return
 	}
-	dir := filepath.Join(s.rootDir, "drivers")
+	dir, err := filepath.Abs(filepath.Join(s.rootDir, "drivers"))
+	if err != nil {
+		dir = filepath.Join(s.rootDir, "drivers")
+	}
 	_ = os.MkdirAll(dir, 0o755)
 	if runtime.GOOS == "windows" {
-		_ = exec.Command("explorer", dir).Start()
+		_ = exec.Command("cmd", "/c", "start", "", dir).Start()
 	} else {
 		_ = exec.Command("xdg-open", dir).Start()
 	}
-	writeOK(w, map[string]bool{"opened": true})
+	writeOK(w, map[string]any{"opened": true, "path": dir})
 }
 
 func (s *Server) broadcastRaw(payload any) {
