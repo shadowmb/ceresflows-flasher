@@ -19,10 +19,12 @@ import {
   Check,
   Loader2,
   Wrench,
+  Wifi,
+  Radar,
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useI18n } from '../i18n';
-import type { Board, CoreStatus, FlashEvent, PackagesPayload, SerialPort, SketchAnalysis } from '../types';
+import type { Board, CoreStatus, DiscoveredController, FlashEvent, PackagesPayload, SerialPort, SketchAnalysis } from '../types';
 
 interface Props {
   boards: Board[];
@@ -50,6 +52,13 @@ interface Props {
     erase_flash: boolean;
     verify_boot: boolean;
   }) => void;
+  onStartOTA: (payload: {
+    code: string;
+    filename: string;
+    board_id: string;
+    target_ip: string;
+    udp_port: number;
+  }) => void;
 }
 
 const STAGES = ['prepare', 'compile', 'upload', 'verify'] as const;
@@ -72,6 +81,7 @@ export const FlasherView: React.FC<Props> = ({
   flashLogs,
   flashResult,
   onStartFlash,
+  onStartOTA,
 }) => {
   const { lang, t } = useI18n();
   const [code, setCode] = useState('');
@@ -90,6 +100,11 @@ export const FlasherView: React.FC<Props> = ({
 
   const [eraseFlash, setEraseFlash] = useState(false);
   const [verifyBoot, setVerifyBoot] = useState(true);
+  const [uploadMode, setUploadMode] = useState<'usb' | 'ota'>('usb');
+  const [otaIP, setOtaIP] = useState('');
+  const [otaPort, setOtaPort] = useState(8888);
+  const [lanDevices, setLanDevices] = useState<DiscoveredController[]>([]);
+  const [scanningLan, setScanningLan] = useState(false);
   const [showLog, setShowLog] = useState(false);
   const [copiedLog, setCopiedLog] = useState(false);
 
@@ -98,6 +113,27 @@ export const FlasherView: React.FC<Props> = ({
   const selectedBoard = boards.find((b) => b.id === selectedBoardId) || boards[0];
   const coreStatus: CoreStatus | undefined = packages?.cores.find((c) => c.id === selectedBoard?.core);
   const selectedPortObj = ports.find((p) => p.address === selectedPort);
+
+  useEffect(() => {
+    if (selectedBoard && !selectedBoard.supports_ota && uploadMode === 'ota') {
+      setUploadMode('usb');
+    }
+  }, [selectedBoard?.id]);
+
+  const handleScanLan = async () => {
+    setScanningLan(true);
+    try {
+      const list = await api.otaDiscover();
+      const arr = Array.isArray(list) ? list : [];
+      setLanDevices(arr);
+      if (!otaIP && arr.length > 0) {
+        setOtaIP(arr[0].ip);
+        if (arr[0].port) setOtaPort(arr[0].port);
+      }
+    } finally {
+      setScanningLan(false);
+    }
+  };
 
   // Auto-poll USB serial ports every 1.8s (paused while flashing so port isn't probed mid-upload)
   const pollPorts = async () => {
@@ -180,7 +216,7 @@ export const FlasherView: React.FC<Props> = ({
     Boolean(code.trim()) &&
     Boolean(selectedBoard) &&
     Boolean(coreStatus?.installed) &&
-    Boolean(selectedPort) &&
+    (uploadMode === 'usb' ? Boolean(selectedPort) : Boolean(otaIP.trim()) && Boolean(selectedBoard?.supports_ota)) &&
     !flashBusy &&
     !pkgBusy;
 
@@ -444,21 +480,108 @@ export const FlasherView: React.FC<Props> = ({
             )}
           </div>
 
-          {/* USB Port Selector */}
+          {/* USB Port / WiFi OTA Selector */}
           <div className="space-y-3 min-w-0">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                {t('step2.port_label')}
-              </label>
-              <button
-                onClick={pollPorts}
-                className="text-xs text-slate-400 hover:text-emerald-400 flex items-center gap-1 cursor-pointer"
-              >
-                <RefreshCw className="w-3.5 h-3.5" /> {t('step2.refresh_ports')}
-              </button>
+            <div className="flex items-center justify-between gap-2">
+              {selectedBoard?.supports_ota ? (
+                <div className="flex bg-slate-950 border border-slate-800 rounded-lg p-0.5 text-xs">
+                  <button
+                    onClick={() => setUploadMode('usb')}
+                    className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1 cursor-pointer ${
+                      uploadMode === 'usb' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <Usb className="w-3.5 h-3.5" /> {t('ota.mode_usb')}
+                  </button>
+                  <button
+                    onClick={() => setUploadMode('ota')}
+                    className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1 cursor-pointer ${
+                      uploadMode === 'ota' ? 'bg-sky-600 text-white' : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <Wifi className="w-3.5 h-3.5" /> {t('ota.mode_ota')}
+                  </button>
+                </div>
+              ) : (
+                <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  {t('step2.port_label')}
+                </label>
+              )}
+              {uploadMode === 'usb' ? (
+                <button
+                  onClick={pollPorts}
+                  className="text-xs text-slate-400 hover:text-emerald-400 flex items-center gap-1 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> {t('step2.refresh_ports')}
+                </button>
+              ) : (
+                <button
+                  disabled={scanningLan}
+                  onClick={handleScanLan}
+                  className="text-xs text-sky-400 hover:text-sky-300 flex items-center gap-1 cursor-pointer"
+                >
+                  <Radar className={`w-3.5 h-3.5 ${scanningLan ? 'animate-spin' : ''}`} />
+                  {scanningLan ? t('ota.scanning') : t('ota.scan_lan')}
+                </button>
+              )}
             </div>
 
-            {ports.length === 0 ? (
+            {uploadMode === 'ota' ? (
+              <div className="space-y-3">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="col-span-2">
+                    <label className="text-[11px] text-slate-400 block mb-1">{t('ota.target_ip')}</label>
+                    <input
+                      value={otaIP}
+                      onChange={(e) => setOtaIP(e.target.value)}
+                      placeholder="10.1.10.65"
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-xs text-white focus:outline-none focus:border-sky-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-slate-400 block mb-1">{t('ota.udp_port')}</label>
+                    <input
+                      type="number"
+                      value={otaPort}
+                      onChange={(e) => setOtaPort(Number(e.target.value) || 8888)}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-xs text-white focus:outline-none focus:border-sky-500"
+                    />
+                  </div>
+                </div>
+
+                {lanDevices.length === 0 ? (
+                  <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-3 text-xs text-slate-400 space-y-1.5">
+                    <p>{t('ota.no_devices')}</p>
+                    <p className="text-[11px] text-slate-500">{t('ota.hint')}</p>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    {lanDevices.map((d) => (
+                      <button
+                        key={d.ip}
+                        onClick={() => {
+                          setOtaIP(d.ip);
+                          if (d.port) setOtaPort(d.port);
+                        }}
+                        className={`w-full text-left px-3 py-2 rounded-xl border text-xs transition flex items-center justify-between gap-2 cursor-pointer ${
+                          otaIP === d.ip
+                            ? 'bg-sky-500/15 border-sky-500 text-white'
+                            : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="font-semibold truncate">{d.model || 'CeresFlows Controller'}</div>
+                          <div className="text-[11px] font-mono text-slate-400">
+                            {d.ip}:{d.port} {d.version ? `· v${d.version}` : ''}
+                          </div>
+                        </div>
+                        <Wifi className="w-4 h-4 text-sky-400 shrink-0" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : ports.length === 0 ? (
               <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-2 text-xs text-slate-400">
                 <div className="flex items-center gap-2 text-slate-200 font-medium">
                   <Usb className="w-4 h-4 text-slate-500" /> {t('step2.no_ports')}
@@ -524,48 +647,70 @@ export const FlasherView: React.FC<Props> = ({
           <Zap className="w-5 h-5 text-emerald-400" /> {t('step3.title')}
         </h2>
 
-        <div className="space-y-2 text-xs text-slate-300">
-          {selectedBoard?.erase_flash_opt && (
+        {uploadMode === 'usb' && (
+          <div className="space-y-2 text-xs text-slate-300">
+            {selectedBoard?.erase_flash_opt && (
+              <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={eraseFlash}
+                  onChange={(e) => setEraseFlash(e.target.checked)}
+                  className="accent-emerald-500 w-4 h-4 rounded"
+                />
+                <span>{t('step3.erase_flash')}</span>
+              </label>
+            )}
             <label className="flex items-center gap-2.5 cursor-pointer select-none">
               <input
                 type="checkbox"
-                checked={eraseFlash}
-                onChange={(e) => setEraseFlash(e.target.checked)}
+                checked={verifyBoot}
+                onChange={(e) => setVerifyBoot(e.target.checked)}
                 className="accent-emerald-500 w-4 h-4 rounded"
               />
-              <span>{t('step3.erase_flash')}</span>
+              <span>{t('step3.verify_boot')}</span>
             </label>
-          )}
-          <label className="flex items-center gap-2.5 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={verifyBoot}
-              onChange={(e) => setVerifyBoot(e.target.checked)}
-              className="accent-emerald-500 w-4 h-4 rounded"
-            />
-            <span>{t('step3.verify_boot')}</span>
-          </label>
-        </div>
+          </div>
+        )}
 
         <div className="flex gap-3">
           <button
             disabled={!canFlash}
-            onClick={() =>
-              selectedBoard &&
-              onStartFlash({
-                code,
-                filename: filename || `${selectedBoard.id}.ino`,
-                board_id: selectedBoard.id,
-                port: selectedPort,
-                port_vid_pid: selectedPortObj?.vid_pid || '',
-                erase_flash: eraseFlash,
-                verify_boot: verifyBoot,
-              })
-            }
-            className="flex-1 py-3.5 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 text-white font-bold text-sm flex items-center justify-center gap-2 transition shadow-lg shadow-emerald-950/50 cursor-pointer disabled:cursor-not-allowed"
+            onClick={() => {
+              if (!selectedBoard) return;
+              if (uploadMode === 'ota') {
+                onStartOTA({
+                  code,
+                  filename: filename || `${selectedBoard.id}.ino`,
+                  board_id: selectedBoard.id,
+                  target_ip: otaIP.trim(),
+                  udp_port: otaPort,
+                });
+              } else {
+                onStartFlash({
+                  code,
+                  filename: filename || `${selectedBoard.id}.ino`,
+                  board_id: selectedBoard.id,
+                  port: selectedPort,
+                  port_vid_pid: selectedPortObj?.vid_pid || '',
+                  erase_flash: eraseFlash,
+                  verify_boot: verifyBoot,
+                });
+              }
+            }}
+            className={`flex-1 py-3.5 px-6 rounded-xl disabled:bg-slate-800 disabled:text-slate-500 text-white font-bold text-sm flex items-center justify-center gap-2 transition shadow-lg cursor-pointer disabled:cursor-not-allowed ${
+              uploadMode === 'ota'
+                ? 'bg-sky-600 hover:bg-sky-500 shadow-sky-950/50'
+                : 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-950/50'
+            }`}
           >
-            {flashBusy ? <Loader2 className="w-5 h-5 animate-spin" /> : <Zap className="w-5 h-5" />}
-            {flashBusy ? t('step3.flashing_btn') : t('step3.flash_btn')}
+            {flashBusy ? (
+              <Loader2 className="w-5 h-5 animate-spin" />
+            ) : uploadMode === 'ota' ? (
+              <Wifi className="w-5 h-5" />
+            ) : (
+              <Zap className="w-5 h-5" />
+            )}
+            {flashBusy ? t('step3.flashing_btn') : uploadMode === 'ota' ? t('ota.flash_ota_btn') : t('step3.flash_btn')}
           </button>
           {flashBusy && (
             <button

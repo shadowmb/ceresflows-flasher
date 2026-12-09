@@ -192,13 +192,53 @@ export interface OperationStatus {
   logs: string[];
 }
 
+export interface CommandPreset {
+  id: string;
+  label_en: string;
+  label_bg: string;
+  description_en?: string;
+  description_bg?: string;
+  payload: string;
+  category?: string;
+  danger?: boolean;
+}
+
+export interface SerialMonitorStatus {
+  connected: boolean;
+  port?: string;
+  baud?: number;
+}
+
+export interface DiscoveredController {
+  ip: string;
+  port: number;
+  model: string;
+  version: string;
+  mac?: string;
+  supports_ota: boolean;
+}
+
 export interface FlashEvent {
-  type: 'stage' | 'log' | 'done' | 'error' | 'pkg_log' | 'pkg_progress' | 'pkg_done' | 'pkg_error';
+  type:
+    | 'stage'
+    | 'log'
+    | 'done'
+    | 'error'
+    | 'pkg_log'
+    | 'pkg_progress'
+    | 'pkg_done'
+    | 'pkg_error'
+    | 'serial_rx'
+    | 'serial_tx'
+    | 'serial_status';
   stage?: string;
   message?: string;
   percent?: number;
   eta?: string;
   status_line?: string;
+  connected?: boolean;
+  port?: string;
+  baud?: number;
   flash_usage?: string;
   ram_usage?: string;
   fqbn?: string;

@@ -20,6 +20,7 @@ cp -r "$ROOT/boards" "$DIST_DIR/boards"
 cp -r "$ROOT/libraries" "$DIST_DIR/libraries"
 cp -r "$ROOT/drivers" "$DIST_DIR/drivers"
 cp -r "$ROOT/locales" "$DIST_DIR/locales"
+cp -r "$ROOT/presets" "$DIST_DIR/presets"
 cp "$ROOT/branding.json" "$ROOT/LICENSE" "$ROOT/README.md" "$DIST_DIR/"
 
 echo "=== [4/4] Bundling arduino-cli v${CLI_VERSION} (Linux 64bit) ==="

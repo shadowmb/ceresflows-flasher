@@ -1,0 +1,60 @@
+{
+  "commands": [
+    {
+      "id": "ping",
+      "label_en": "PING",
+      "label_bg": "PING (Проверка)",
+      "description_en": "Check if controller responds",
+      "description_bg": "Проверява дали контролерът отговаря",
+      "payload": "{\"id\":1,\"cmd\":\"PING\"}",
+      "category": "system"
+    },
+    {
+      "id": "info",
+      "label_en": "INFO",
+      "label_bg": "INFO (Информация)",
+      "description_en": "Read model, firmware version, and supported commands",
+      "description_bg": "Чете модела, версията на firmware и поддържаните команди",
+      "payload": "{\"id\":2,\"cmd\":\"INFO\"}",
+      "category": "system"
+    },
+    {
+      "id": "status",
+      "label_en": "STATUS",
+      "label_bg": "STATUS (Статус)",
+      "description_en": "Read uptime, free RAM/heap, and WiFi RSSI",
+      "description_bg": "Чете uptime, свободна RAM памет и WiFi сигнал",
+      "payload": "{\"id\":3,\"cmd\":\"STATUS\"}",
+      "category": "system"
+    },
+    {
+      "id": "reset",
+      "label_en": "RESET",
+      "label_bg": "RESET (Рестарт)",
+      "description_en": "Reboot the controller",
+      "description_bg": "Рестартира контролера",
+      "payload": "{\"id\":4,\"cmd\":\"RESET\"}",
+      "category": "system",
+      "danger": true
+    },
+    {
+      "id": "clear_wifi",
+      "label_en": "CLEAR_WIFI",
+      "label_bg": "CLEAR_WIFI (Изчисти WiFi)",
+      "description_en": "Clear saved WiFi credentials and restart into Captive Portal",
+      "description_bg": "Изтрива запазените WiFi данни и рестартира в Captive Portal",
+      "payload": "CLEAR_WIFI",
+      "category": "wifi",
+      "danger": true
+    },
+    {
+      "id": "analog_0",
+      "label_en": "ANALOG (Pin 0)",
+      "label_bg": "ANALOG (Пин 0)",
+      "description_en": "Read raw analog value from pin 0",
+      "description_bg": "Чете сурова аналогова стойност от пин 0",
+      "payload": "{\"id\":5,\"cmd\":\"ANALOG\",\"pin\":0}",
+      "category": "sensor"
+    }
+  ]
+}

@@ -6,6 +6,7 @@
   },
   "nav": {
     "flasher": "Флашър",
+    "serial": "Serial Монитор",
     "catalog": "Платки и Досиета",
     "packages": "Пакети",
     "drivers": "Драйвери и Помощ",
@@ -128,5 +129,34 @@
     "copy_cmd": "Копирай командата",
     "local_ready": "Наличен локален инсталатор",
     "online_only": "Сваляне от производителя"
+  },
+  "serial": {
+    "title": "Serial Монитор и Тест на Firmware",
+    "subtitle": "Свържете се към USB контролер, следете живия лог и изпращайте готови CeresFlows JSON тестови команди.",
+    "port": "Порт",
+    "baud": "Скорост (Baud)",
+    "dtr": "DTR Рестарт",
+    "connect": "Свържи",
+    "disconnect": "Прекъсни",
+    "connected": "Свързан",
+    "disconnected": "Прекъснат",
+    "quick_commands": "Готови тестови команди (presets/commands.json)",
+    "input_placeholder": "Въведете JSON команда (напр. {\"id\":1,\"cmd\":\"PING\"}) и натиснете Enter...",
+    "send": "Изпрати",
+    "clear": "Изчисти",
+    "empty_console": "Свържете се към сериен порт, за да виждате изхода от контролера и да тествате команди.",
+    "auto_disconnect_note": "Бележка: Serial Мониторът се прекъсва автоматично, когато стартирате USB флашване."
+  },
+  "ota": {
+    "mode_usb": "USB Кабел",
+    "mode_ota": "WiFi OTA (LAN)",
+    "scan_lan": "Сканирай мрежата (UDP :8888)",
+    "scanning": "Сканиране...",
+    "target_ip": "IP адрес на контролера",
+    "udp_port": "UDP порт",
+    "no_devices": "Няма открити WiFi контролери. Натиснете „Сканирай мрежата“ или въведете IP ръчно.",
+    "flash_ota_btn": "Компилирай и качи през WiFi OTA",
+    "hint": "Контролерът трябва вече да работи с WiFi firmware с включена OTA функция. При първи OTA трансфер Windows Firewall може да поиска разрешение.",
+    "not_supported": "Избраната платка не поддържа WiFi OTA."
   }
 }

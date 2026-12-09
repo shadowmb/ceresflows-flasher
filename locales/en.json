@@ -6,6 +6,7 @@
   },
   "nav": {
     "flasher": "Flasher",
+    "serial": "Serial Monitor",
     "catalog": "Boards & Dossiers",
     "packages": "Packages",
     "drivers": "Drivers & Help",
@@ -128,5 +129,34 @@
     "copy_cmd": "Copy command",
     "local_ready": "Local installer available",
     "online_only": "Download from manufacturer"
+  },
+  "serial": {
+    "title": "Serial Monitor & Firmware Tester",
+    "subtitle": "Connect to a USB controller, inspect live logs, and send ready-made CeresFlows JSON test commands.",
+    "port": "Port",
+    "baud": "Baud Rate",
+    "dtr": "DTR Reset",
+    "connect": "Connect",
+    "disconnect": "Disconnect",
+    "connected": "Connected",
+    "disconnected": "Disconnected",
+    "quick_commands": "Quick Test Commands (presets/commands.json)",
+    "input_placeholder": "Type a JSON command (e.g. {\"id\":1,\"cmd\":\"PING\"}) and press Enter...",
+    "send": "Send",
+    "clear": "Clear",
+    "empty_console": "Connect to a serial port to view controller output and run test commands.",
+    "auto_disconnect_note": "Note: Serial Monitor disconnects automatically when you start a USB flash."
+  },
+  "ota": {
+    "mode_usb": "USB Cable",
+    "mode_ota": "WiFi OTA (LAN)",
+    "scan_lan": "Scan LAN (UDP :8888)",
+    "scanning": "Scanning...",
+    "target_ip": "Controller IP Address",
+    "udp_port": "UDP Port",
+    "no_devices": "No WiFi controllers discovered yet. Click Scan LAN or enter the IP manually.",
+    "flash_ota_btn": "Compile & Push via WiFi OTA",
+    "hint": "Controller must already run WiFi firmware with OTA enabled. Windows Firewall may ask permission on first OTA transfer.",
+    "not_supported": "Selected board does not support WiFi OTA."
   }
 }

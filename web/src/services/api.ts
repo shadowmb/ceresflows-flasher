@@ -2,6 +2,8 @@ import type {
   Board,
   BootstrapInfo,
   CatalogLibrary,
+  CommandPreset,
+  DiscoveredController,
   DriversPayload,
   FlashEvent,
   InstalledLibrary,
@@ -9,6 +11,7 @@ import type {
   OperationStatus,
   PackagesPayload,
   SearchLibraryResult,
+  SerialMonitorStatus,
   SerialPort,
   SketchAnalysis,
 } from '../types';
@@ -103,6 +106,34 @@ export const api = {
       body: JSON.stringify({ filename }),
     }),
   openDriversFolder: () => request<{ opened: boolean }>('/api/drivers/open-folder', { method: 'POST' }),
+  getCommandPresets: () => request<CommandPreset[]>('/api/presets/commands'),
+  serialStatus: () => request<SerialMonitorStatus>('/api/serial/status'),
+  serialConnect: (port: string, baud: number, dtr: boolean) =>
+    request<SerialMonitorStatus>('/api/serial/connect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ port, baud, dtr }),
+    }),
+  serialDisconnect: () => request<SerialMonitorStatus>('/api/serial/disconnect', { method: 'POST' }),
+  serialSend: (line: string) =>
+    request<{ sent: boolean }>('/api/serial/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ line }),
+    }),
+  otaDiscover: () => request<DiscoveredController[]>('/api/ota/discover'),
+  startOTAFlash: (payload: {
+    code: string;
+    filename: string;
+    board_id: string;
+    target_ip: string;
+    udp_port: number;
+  }) =>
+    request<{ started: boolean }>('/api/ota/flash', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
   shutdown: () => request<{ stopping: boolean }>('/api/shutdown', { method: 'POST' }),
 };
 

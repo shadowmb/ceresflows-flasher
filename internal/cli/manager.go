@@ -18,6 +18,7 @@ import (
 
 	"github.com/shadowmb/ceresflows-flasher/internal/boards"
 	"github.com/shadowmb/ceresflows-flasher/internal/errormap"
+	"github.com/shadowmb/ceresflows-flasher/internal/ota"
 	cfserial "github.com/shadowmb/ceresflows-flasher/internal/serial"
 	"gopkg.in/yaml.v3"
 )
@@ -907,6 +908,131 @@ func (m *Manager) CompileAndUpload(parent context.Context, req FlashRequest, boa
 		RAMUsage:     ramUsage,
 		Boot:         bootRes,
 		DurationSec:  round1(time.Since(start).Seconds()),
+	})
+	return nil
+}
+
+// OTARequest is sent by the UI to compile and push firmware over LAN HTTP-Pull OTA.
+type OTARequest struct {
+	Code     string `json:"code"`
+	Filename string `json:"filename"`
+	BoardID  string `json:"board_id"`
+	TargetIP string `json:"target_ip"`
+	UDPPort  int    `json:"udp_port"`
+}
+
+// CompileAndOTA compiles the sketch to a .bin file and delivers it over LAN OTA to targetIP:udpPort.
+func (m *Manager) CompileAndOTA(parent context.Context, req OTARequest, board boards.Board, emit func(FlashEvent)) error {
+	ok, _ := m.CLIAvailable()
+	if !ok {
+		err := fmt.Errorf("arduino-cli binary not found in bin/")
+		emit(FlashEvent{Type: "error", Message: err.Error()})
+		return err
+	}
+	if !board.SupportsOTA {
+		err := fmt.Errorf("board %s does not support LAN OTA", board.Name)
+		emit(FlashEvent{Type: "error", Message: err.Error()})
+		return err
+	}
+	ctx, done, err := m.beginOp(parent, "flash")
+	if err != nil {
+		emit(FlashEvent{Type: "error", Message: err.Error()})
+		return err
+	}
+	defer done()
+
+	origEmit := emit
+	emit = func(ev FlashEvent) {
+		m.recordAndEmit(ev, origEmit)
+	}
+
+	start := time.Now()
+	emit(FlashEvent{Type: "stage", Stage: "prepare", Message: "Preparing sketch for LAN OTA..."})
+
+	sketchName := "cf_ota_" + board.ID
+	sketchDir := filepath.Join(m.workDir, sketchName)
+	outDir := filepath.Join(m.workDir, sketchName+"_out")
+	_ = os.RemoveAll(outDir)
+	if err := os.MkdirAll(sketchDir, 0o755); err != nil {
+		emit(FlashEvent{Type: "error", Message: err.Error()})
+		return err
+	}
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		emit(FlashEvent{Type: "error", Message: err.Error()})
+		return err
+	}
+	sketchFile := filepath.Join(sketchDir, sketchName+".ino")
+	if err := os.WriteFile(sketchFile, []byte(req.Code), 0o644); err != nil {
+		emit(FlashEvent{Type: "error", Message: err.Error()})
+		return err
+	}
+
+	fqbn := boards.BuildFQBN(board, "", false)
+	emit(FlashEvent{Type: "log", Message: "Target FQBN (OTA): " + fqbn})
+
+	emit(FlashEvent{Type: "stage", Stage: "compile", Message: "Compiling firmware binary (.bin)..."})
+	compileArgs := []string{"compile", "--fqbn", fqbn, "--output-dir", outDir}
+	for _, prop := range board.BuildProperties {
+		if strings.TrimSpace(prop) != "" {
+			compileArgs = append(compileArgs, "--build-property", prop)
+		}
+	}
+	if m.hasLocalLibFolders() {
+		compileArgs = append(compileArgs, "--libraries", m.localLibs)
+	}
+	compileArgs = append(compileArgs, sketchDir)
+
+	compileOut, err := m.runStreaming(ctx, m.baseArgs(compileArgs...), func(line string) {
+		emit(FlashEvent{Type: "log", Message: line})
+	})
+	if err != nil {
+		mapped := errormap.Map(compileOut)
+		var suggested []SearchLibraryResult
+		if mapped != nil && mapped.MissingHeader != "" {
+			suggested = m.SearchLibraries(ctx, mapped.MissingHeader)
+		}
+		emit(FlashEvent{
+			Type:          "error",
+			Stage:         "compile",
+			Message:       "Compilation failed",
+			MappedError:   mapped,
+			SuggestedLibs: suggested,
+			DurationSec:   round1(time.Since(start).Seconds()),
+		})
+		return err
+	}
+
+	flashUsage := reFlashUsage.FindString(compileOut)
+	ramUsage := reRAMUsage.FindString(compileOut)
+
+	binPath := filepath.Join(outDir, sketchName+".ino.bin")
+	if _, err := os.Stat(binPath); err != nil {
+		emit(FlashEvent{Type: "error", Stage: "compile", Message: "Compiled .ino.bin not found in output directory"})
+		return err
+	}
+
+	emit(FlashEvent{Type: "stage", Stage: "upload", Message: fmt.Sprintf("Pushing OTA to %s:%d...", req.TargetIP, req.UDPPort)})
+	err = ota.PushOTA(ctx, req.TargetIP, req.UDPPort, binPath, func(pct float64, msg string) {
+		emit(FlashEvent{Type: "log", Message: msg, Percent: pct, StatusLine: msg})
+	})
+	if err != nil {
+		emit(FlashEvent{
+			Type:        "error",
+			Stage:       "upload",
+			Message:     err.Error(),
+			DurationSec: round1(time.Since(start).Seconds()),
+		})
+		return err
+	}
+
+	emit(FlashEvent{
+		Type:        "done",
+		Stage:       "done",
+		Message:     "OTA update delivered successfully! Controller is rebooting.",
+		FQBN:        fqbn,
+		FlashUsage:  flashUsage,
+		RAMUsage:    ramUsage,
+		DurationSec: round1(time.Since(start).Seconds()),
 	})
 	return nil
 }

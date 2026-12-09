@@ -16,6 +16,8 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/shadowmb/ceresflows-flasher/internal/boards"
 	"github.com/shadowmb/ceresflows-flasher/internal/cli"
+	"github.com/shadowmb/ceresflows-flasher/internal/ota"
+	cfserial "github.com/shadowmb/ceresflows-flasher/internal/serial"
 )
 
 // Server wires all REST endpoints, WebSocket streaming, external asset folders, and embedded UI.
@@ -23,6 +25,7 @@ type Server struct {
 	rootDir  string
 	registry *boards.Registry
 	cliMgr   *cli.Manager
+	monitor  *cfserial.Monitor
 	webFS    fs.FS
 	onExit   func()
 
@@ -37,6 +40,7 @@ func NewServer(rootDir string, reg *boards.Registry, cliMgr *cli.Manager, webFS 
 		rootDir:  rootDir,
 		registry: reg,
 		cliMgr:   cliMgr,
+		monitor:  cfserial.NewMonitor(),
 		webFS:    webFS,
 		onExit:   onExit,
 		wsConns:  make(map[*websocket.Conn]struct{}),
@@ -64,6 +68,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/ports", s.handlePorts)
 	mux.HandleFunc("/api/flash", s.handleFlash)
 	mux.HandleFunc("/api/flash/cancel", s.handleCancel)
+
+	// Phase 2: Serial Monitor & Presets + LAN OTA
+	mux.HandleFunc("/api/presets/commands", s.handleCommandPresets)
+	mux.HandleFunc("/api/serial/status", s.handleSerialStatus)
+	mux.HandleFunc("/api/serial/connect", s.handleSerialConnect)
+	mux.HandleFunc("/api/serial/disconnect", s.handleSerialDisconnect)
+	mux.HandleFunc("/api/serial/send", s.handleSerialSend)
+	mux.HandleFunc("/api/ota/discover", s.handleOTADiscover)
+	mux.HandleFunc("/api/ota/flash", s.handleOTAFlash)
 
 	mux.HandleFunc("/api/packages", s.handlePackages)
 	mux.HandleFunc("/api/packages/core/install", s.handleCoreInstall)
@@ -274,6 +287,10 @@ func (s *Server) handleFlash(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "board not found: "+req.BoardID)
 		return
 	}
+
+	// Always release Serial Monitor before USB flashing so we never block our own port
+	s.monitor.Disconnect()
+	s.broadcastRaw(map[string]any{"type": "serial_status", "connected": false})
 
 	go func() {
 		_ = s.cliMgr.CompileAndUpload(context.Background(), req, board, s.broadcast)
@@ -513,11 +530,145 @@ func (s *Server) handleOpenDriversFolder(w http.ResponseWriter, r *http.Request)
 	writeOK(w, map[string]bool{"opened": true})
 }
 
+func (s *Server) broadcastRaw(payload any) {
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return
+	}
+	s.wsMu.Lock()
+	defer s.wsMu.Unlock()
+	for c := range s.wsConns {
+		if err := c.WriteMessage(websocket.TextMessage, data); err != nil {
+			_ = c.Close()
+			delete(s.wsConns, c)
+		}
+	}
+}
+
+func (s *Server) handleCommandPresets(w http.ResponseWriter, r *http.Request) {
+	raw, err := os.ReadFile(filepath.Join(s.rootDir, "presets", "commands.json"))
+	if err != nil {
+		writeOK(w, []any{})
+		return
+	}
+	var doc struct {
+		Commands []any `json:"commands"`
+	}
+	if json.Unmarshal(raw, &doc) != nil || doc.Commands == nil {
+		writeOK(w, []any{})
+		return
+	}
+	writeOK(w, doc.Commands)
+}
+
+func (s *Server) handleSerialStatus(w http.ResponseWriter, r *http.Request) {
+	writeOK(w, s.monitor.Status())
+}
+
+func (s *Server) handleSerialConnect(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "POST required")
+		return
+	}
+	var req struct {
+		Port string `json:"port"`
+		Baud int    `json:"baud"`
+		DTR  bool   `json:"dtr"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Port == "" {
+		writeErr(w, http.StatusBadRequest, "port required")
+		return
+	}
+	err := s.monitor.Connect(req.Port, req.Baud, req.DTR,
+		func(line string) {
+			s.broadcastRaw(map[string]any{"type": "serial_rx", "message": line})
+		},
+		func(reason string) {
+			s.broadcastRaw(map[string]any{"type": "serial_status", "connected": false, "message": reason})
+		},
+	)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	st := s.monitor.Status()
+	s.broadcastRaw(map[string]any{"type": "serial_status", "connected": true, "port": st.Port, "baud": st.Baud})
+	writeOK(w, st)
+}
+
+func (s *Server) handleSerialDisconnect(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "POST required")
+		return
+	}
+	s.monitor.Disconnect()
+	s.broadcastRaw(map[string]any{"type": "serial_status", "connected": false})
+	writeOK(w, s.monitor.Status())
+}
+
+func (s *Server) handleSerialSend(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "POST required")
+		return
+	}
+	var req struct {
+		Line string `json:"line"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Line) == "" {
+		writeErr(w, http.StatusBadRequest, "line required")
+		return
+	}
+	if err := s.monitor.Send(req.Line); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	s.broadcastRaw(map[string]any{"type": "serial_tx", "message": req.Line})
+	writeOK(w, map[string]bool{"sent": true})
+}
+
+func (s *Server) handleOTADiscover(w http.ResponseWriter, r *http.Request) {
+	list, err := ota.DiscoverLAN(r.Context(), 8888, 0)
+	if err != nil {
+		writeOK(w, []ota.DiscoveredController{})
+		return
+	}
+	writeOK(w, list)
+}
+
+func (s *Server) handleOTAFlash(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "POST required")
+		return
+	}
+	var req cli.OTARequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON")
+		return
+	}
+	if strings.TrimSpace(req.Code) == "" || req.BoardID == "" || strings.TrimSpace(req.TargetIP) == "" {
+		writeErr(w, http.StatusBadRequest, "code, board_id, and target_ip are required")
+		return
+	}
+	if req.UDPPort <= 0 {
+		req.UDPPort = 8888
+	}
+	board, ok := s.registry.Get(req.BoardID)
+	if !ok {
+		writeErr(w, http.StatusNotFound, "board not found: "+req.BoardID)
+		return
+	}
+	go func() {
+		_ = s.cliMgr.CompileAndOTA(context.Background(), req, board, s.broadcast)
+	}()
+	writeOK(w, map[string]bool{"started": true})
+}
+
 func (s *Server) handleShutdown(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeErr(w, http.StatusMethodNotAllowed, "POST required")
 		return
 	}
+	s.monitor.Disconnect()
 	writeOK(w, map[string]bool{"stopping": true})
 	if s.onExit != nil {
 		go s.onExit()

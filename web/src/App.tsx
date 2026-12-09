@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Cpu, Zap, Package, Wrench, Power, Globe, AlertTriangle } from 'lucide-react';
+import { Cpu, Zap, Package, Wrench, Power, Globe, AlertTriangle, Terminal } from 'lucide-react';
 import { api, connectWS } from './services/api';
 import { I18nProvider, useI18n } from './i18n';
 import { FlasherView } from './components/FlasherView';
@@ -7,11 +7,17 @@ import { BoardCatalogView } from './components/BoardCatalogView';
 import { BoardDossierDrawer } from './components/BoardDossierDrawer';
 import { PackageManagerModal } from './components/PackageManagerModal';
 import { DriversModal } from './components/DriversModal';
-import type { Board, BootstrapInfo, FlashEvent, PackagesPayload } from './types';
+import { SerialMonitorView, type SerialLogEntry } from './components/SerialMonitorView';
+import type { Board, BootstrapInfo, FlashEvent, PackagesPayload, SerialMonitorStatus } from './types';
+
+function nowTS(): string {
+  const d = new Date();
+  return d.toTimeString().slice(0, 8);
+}
 
 const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => {
   const { lang, locales, setLang, t } = useI18n();
-  const [view, setView] = useState<'flasher' | 'catalog'>('flasher');
+  const [view, setView] = useState<'flasher' | 'serial' | 'catalog'>('flasher');
   const [boards, setBoards] = useState<Board[]>([]);
   const [selectedBoardId, setSelectedBoardId] = useState('');
   const [dossierBoard, setDossierBoard] = useState<Board | null>(null);
@@ -30,6 +36,9 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
   const [pkgPercent, setPkgPercent] = useState(0);
   const [pkgETA, setPkgETA] = useState('');
   const [pkgStatusLine, setPkgStatusLine] = useState('');
+
+  const [serialStatus, setSerialStatus] = useState<SerialMonitorStatus>({ connected: false });
+  const [serialLines, setSerialLines] = useState<SerialLogEntry[]>([]);
 
   const loadBoards = async () => {
     const list = await api.listBoards();
@@ -87,6 +96,13 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
         setPkgETA('');
         if (ev.message) setPkgLogs((l) => [...l, `>>> ${ev.message}`]);
         refreshPackages();
+      } else if (ev.type === 'serial_rx') {
+        if (ev.message) setSerialLines((l) => [...l.slice(-400), { ts: nowTS(), dir: 'rx', text: ev.message! }]);
+      } else if (ev.type === 'serial_tx') {
+        if (ev.message) setSerialLines((l) => [...l.slice(-400), { ts: nowTS(), dir: 'tx', text: ev.message! }]);
+      } else if (ev.type === 'serial_status') {
+        setSerialStatus({ connected: Boolean(ev.connected), port: ev.port, baud: ev.baud });
+        if (ev.message) setSerialLines((l) => [...l.slice(-400), { ts: nowTS(), dir: 'sys', text: ev.message! }]);
       }
     });
   }, []);
@@ -120,6 +136,25 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
     setFlashBusy(true);
     try {
       await api.startFlash(payload);
+    } catch (e: unknown) {
+      setFlashBusy(false);
+      setFlashResult({ type: 'error', message: String(e) });
+    }
+  };
+
+  const handleStartOTA = async (payload: {
+    code: string;
+    filename: string;
+    board_id: string;
+    target_ip: string;
+    udp_port: number;
+  }) => {
+    setFlashLogs([]);
+    setFlashResult(null);
+    setFlashStage('prepare');
+    setFlashBusy(true);
+    try {
+      await api.startOTAFlash(payload);
     } catch (e: unknown) {
       setFlashBusy(false);
       setFlashResult({ type: 'error', message: String(e) });
@@ -172,6 +207,15 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
               }`}
             >
               <Zap className="w-3.5 h-3.5" /> {t('nav.flasher')}
+            </button>
+            <button
+              onClick={() => setView('serial')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${
+                view === 'serial' ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              <Terminal className="w-3.5 h-3.5" /> {t('nav.serial')}
+              {serialStatus.connected && <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse" />}
             </button>
             <button
               onClick={() => setView('catalog')}
@@ -248,6 +292,14 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
             flashLogs={flashLogs}
             flashResult={flashResult}
             onStartFlash={handleStartFlash}
+            onStartOTA={handleStartOTA}
+          />
+        ) : view === 'serial' ? (
+          <SerialMonitorView
+            status={serialStatus}
+            lines={serialLines}
+            onClearLines={() => setSerialLines([])}
+            onStatusChange={setSerialStatus}
           />
         ) : (
           <BoardCatalogView
