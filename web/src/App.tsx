@@ -1,0 +1,308 @@
+import React, { useEffect, useState } from 'react';
+import { Cpu, Zap, Package, Wrench, Power, Globe, AlertTriangle } from 'lucide-react';
+import { api, connectWS } from './services/api';
+import { I18nProvider, useI18n } from './i18n';
+import { FlasherView } from './components/FlasherView';
+import { BoardCatalogView } from './components/BoardCatalogView';
+import { BoardDossierDrawer } from './components/BoardDossierDrawer';
+import { PackageManagerModal } from './components/PackageManagerModal';
+import { DriversModal } from './components/DriversModal';
+import type { Board, BootstrapInfo, FlashEvent, PackagesPayload } from './types';
+
+const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => {
+  const { lang, locales, setLang, t } = useI18n();
+  const [view, setView] = useState<'flasher' | 'catalog'>('flasher');
+  const [boards, setBoards] = useState<Board[]>([]);
+  const [selectedBoardId, setSelectedBoardId] = useState('');
+  const [dossierBoard, setDossierBoard] = useState<Board | null>(null);
+  const [packages, setPackages] = useState<PackagesPayload | null>(null);
+  const [showPackages, setShowPackages] = useState(false);
+  const [showDrivers, setShowDrivers] = useState(false);
+  const [stopped, setStopped] = useState(false);
+
+  const [flashBusy, setFlashBusy] = useState(false);
+  const [flashStage, setFlashStage] = useState('');
+  const [flashLogs, setFlashLogs] = useState<string[]>([]);
+  const [flashResult, setFlashResult] = useState<FlashEvent | null>(null);
+
+  const [pkgBusy, setPkgBusy] = useState(false);
+  const [pkgLogs, setPkgLogs] = useState<string[]>([]);
+  const [pkgPercent, setPkgPercent] = useState(0);
+  const [pkgETA, setPkgETA] = useState('');
+  const [pkgStatusLine, setPkgStatusLine] = useState('');
+
+  const loadBoards = async () => {
+    const list = await api.listBoards();
+    setBoards(list);
+    if (!selectedBoardId && list.length > 0) {
+      setSelectedBoardId(list[0].id);
+    }
+  };
+
+  const refreshPackages = () => {
+    api.getPackages().then(setPackages).catch(() => {});
+  };
+
+  useEffect(() => {
+    loadBoards().catch(() => {});
+    refreshPackages();
+    // Restore live background operation state if user refreshed or reopened the tab
+    api
+      .getStatus()
+      .then((st) => {
+        if (!st?.active) return;
+        if (st.kind === 'pkg') {
+          setPkgBusy(true);
+          setPkgPercent(st.percent || 0);
+          setPkgETA(st.eta || '');
+          setPkgStatusLine(st.status_line || '');
+          if (st.logs?.length) setPkgLogs(st.logs);
+        } else if (st.kind === 'flash') {
+          setFlashBusy(true);
+          setFlashStage(st.stage || 'compile');
+          if (st.logs?.length) setFlashLogs(st.logs);
+        }
+      })
+      .catch(() => {});
+
+    return connectWS((ev) => {
+      if (ev.type === 'stage') {
+        setFlashStage(ev.stage || '');
+        if (ev.message) setFlashLogs((l) => [...l, `>>> ${ev.message}`]);
+      } else if (ev.type === 'log') {
+        if (ev.message) setFlashLogs((l) => [...l, ev.message!]);
+      } else if (ev.type === 'done' || ev.type === 'error') {
+        setFlashBusy(false);
+        setFlashResult(ev);
+      } else if (ev.type === 'pkg_progress') {
+        if (typeof ev.percent === 'number') setPkgPercent(ev.percent);
+        setPkgETA(ev.eta || '');
+        if (ev.status_line) setPkgStatusLine(ev.status_line);
+      } else if (ev.type === 'pkg_log') {
+        if (ev.status_line) setPkgStatusLine(ev.status_line);
+        if (ev.message) setPkgLogs((l) => [...l, ev.message!]);
+      } else if (ev.type === 'pkg_done' || ev.type === 'pkg_error') {
+        setPkgBusy(false);
+        setPkgPercent(ev.type === 'pkg_done' ? 100 : 0);
+        setPkgETA('');
+        if (ev.message) setPkgLogs((l) => [...l, `>>> ${ev.message}`]);
+        refreshPackages();
+      }
+    });
+  }, []);
+
+  const handleStartPkgOp = async (fn: () => Promise<unknown>) => {
+    setPkgLogs([]);
+    setPkgPercent(0);
+    setPkgETA('');
+    setPkgStatusLine('');
+    setPkgBusy(true);
+    try {
+      await fn();
+    } catch (e: unknown) {
+      setPkgBusy(false);
+      setPkgLogs((l) => [...l, String(e)]);
+    }
+  };
+
+  const handleStartFlash = async (payload: {
+    code: string;
+    filename: string;
+    board_id: string;
+    port: string;
+    port_vid_pid: string;
+    erase_flash: boolean;
+    verify_boot: boolean;
+  }) => {
+    setFlashLogs([]);
+    setFlashResult(null);
+    setFlashStage('prepare');
+    setFlashBusy(true);
+    try {
+      await api.startFlash(payload);
+    } catch (e: unknown) {
+      setFlashBusy(false);
+      setFlashResult({ type: 'error', message: String(e) });
+    }
+  };
+
+  const handleExit = async () => {
+    try {
+      await api.shutdown();
+    } catch {
+      // server closed immediately
+    }
+    setStopped(true);
+  };
+
+  if (stopped) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 text-center">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 max-w-md space-y-3">
+          <Power className="w-10 h-10 text-emerald-400 mx-auto" />
+          <p className="text-slate-200 font-medium">{t('nav.server_stopped')}</p>
+        </div>
+      </div>
+    );
+  }
+
+  const installedCount = packages?.cores.filter((c) => c.installed).length || 0;
+  const appName = bootstrap?.branding.app_name || 'CeresFlows Firmware Flasher';
+  const subtitle = lang === 'bg' ? bootstrap?.branding.subtitle_bg : bootstrap?.branding.subtitle_en;
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <header className="sticky top-0 z-30 bg-slate-950/90 backdrop-blur border-b border-slate-800">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center">
+              <Zap className="w-5 h-5 text-emerald-400" />
+            </div>
+            <div>
+              <h1 className="font-bold text-white text-sm sm:text-base leading-tight">{appName}</h1>
+              {subtitle && <p className="text-[11px] text-slate-400 hidden sm:block">{subtitle}</p>}
+            </div>
+          </div>
+
+          <nav className="flex flex-wrap items-center gap-1.5">
+            <button
+              onClick={() => setView('flasher')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${
+                view === 'flasher' ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5" /> {t('nav.flasher')}
+            </button>
+            <button
+              onClick={() => setView('catalog')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${
+                view === 'catalog' ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              <Cpu className="w-3.5 h-3.5" /> {t('nav.catalog')} ({boards.length})
+            </button>
+            <button
+              onClick={() => setShowPackages(true)}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer"
+            >
+              <Package className="w-3.5 h-3.5 text-emerald-400" /> {t('nav.packages')}
+              <span className="px-1.5 py-0.2 rounded-full bg-slate-800 text-[10px] text-emerald-300">{installedCount}</span>
+            </button>
+            <button
+              onClick={() => setShowDrivers(true)}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer"
+            >
+              <Wrench className="w-3.5 h-3.5" /> {t('nav.drivers')}
+            </button>
+
+            <div className="flex items-center gap-1 ml-1 bg-slate-900 border border-slate-800 rounded-lg px-2 py-1">
+              <Globe className="w-3.5 h-3.5 text-slate-400" />
+              <select
+                value={lang}
+                onChange={(e) => setLang(e.target.value)}
+                className="bg-transparent text-xs text-slate-200 focus:outline-none cursor-pointer"
+              >
+                {locales.map((l) => (
+                  <option key={l.code} value={l.code} className="bg-slate-900">
+                    {l.native_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              onClick={handleExit}
+              title={t('nav.exit')}
+              className="p-2 rounded-lg text-slate-400 hover:bg-rose-500/15 hover:text-rose-400 cursor-pointer"
+            >
+              <Power className="w-4 h-4" />
+            </button>
+          </nav>
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-4">
+        {bootstrap && !bootstrap.cli_available && (
+          <div className="bg-amber-500/10 border border-amber-500/40 rounded-xl p-3.5 text-xs text-amber-200 flex items-center gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>{t('packages.cli_missing')}</span>
+          </div>
+        )}
+
+        {view === 'flasher' ? (
+          <FlasherView
+            boards={boards}
+            selectedBoardId={selectedBoardId}
+            onSelectBoard={setSelectedBoardId}
+            packages={packages}
+            onOpenDossier={setDossierBoard}
+            onOpenDrivers={() => setShowDrivers(true)}
+            pkgBusy={pkgBusy}
+            pkgPercent={pkgPercent}
+            pkgETA={pkgETA}
+            pkgStatusLine={pkgStatusLine}
+            onStartPkgOp={handleStartPkgOp}
+            onCancelOp={() => api.cancelOperation()}
+            flashBusy={flashBusy}
+            flashStage={flashStage}
+            flashLogs={flashLogs}
+            flashResult={flashResult}
+            onStartFlash={handleStartFlash}
+          />
+        ) : (
+          <BoardCatalogView
+            boards={boards}
+            onRescan={async () => {
+              const list = await api.rescanBoards();
+              setBoards(list);
+            }}
+            onOpenDossier={setDossierBoard}
+            onSelectForFlash={(id) => {
+              setSelectedBoardId(id);
+              setView('flasher');
+            }}
+          />
+        )}
+      </main>
+
+      <BoardDossierDrawer
+        board={dossierBoard}
+        onClose={() => setDossierBoard(null)}
+        onSelectForFlash={(id) => {
+          setSelectedBoardId(id);
+          setView('flasher');
+        }}
+      />
+
+      <PackageManagerModal
+        open={showPackages}
+        onClose={() => setShowPackages(false)}
+        packages={packages}
+        onRefreshPackages={refreshPackages}
+        pkgBusy={pkgBusy}
+        pkgPercent={pkgPercent}
+        pkgETA={pkgETA}
+        pkgStatusLine={pkgStatusLine}
+        pkgLogs={pkgLogs}
+        onCancelOp={() => api.cancelOperation()}
+        onStartPkgOp={handleStartPkgOp}
+      />
+
+      <DriversModal open={showDrivers} onClose={() => setShowDrivers(false)} />
+    </div>
+  );
+};
+
+export const App: React.FC = () => {
+  const [bootstrap, setBootstrap] = useState<BootstrapInfo | null>(null);
+
+  useEffect(() => {
+    api.bootstrap().then(setBootstrap).catch(() => {});
+  }, []);
+
+  return (
+    <I18nProvider defaultLang={bootstrap?.branding.default_locale || 'bg'}>
+      <Shell bootstrap={bootstrap} />
+    </I18nProvider>
+  );
+};

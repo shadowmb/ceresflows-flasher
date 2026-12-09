@@ -1,0 +1,31 @@
+# CeresFlows Firmware Flasher — Git Ignore
+
+# Runtime data & downloaded cores/libraries/cache
+arduino-data/
+bin/
+work/
+cache/
+dist/
+*.exe
+*.zip
+*.tar.gz
+*.ino
+
+# Local driver installers (users/packagers drop installers here; JSON catalog is tracked)
+drivers/*.exe
+drivers/*.msi
+drivers/*.zip
+
+# Frontend build artifacts & dependencies
+web/node_modules/
+web/dist/
+*.tsbuildinfo
+cmd/flasher/webdist/dist/*
+!cmd/flasher/webdist/dist/.gitkeep
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

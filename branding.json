@@ -1,0 +1,9 @@
+{
+  "app_name": "CeresFlows Firmware Flasher",
+  "short_name": "CF Flasher",
+  "subtitle_en": "Zero-IDE microcontroller firmware compiler & flasher",
+  "subtitle_bg": "Компилиране и качване на firmware без Arduino IDE",
+  "version": "1.0.0",
+  "repo_url": "https://github.com/shadowmb/ceresflows-flasher",
+  "default_locale": "bg"
+}

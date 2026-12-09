@@ -1,0 +1,138 @@
+import type {
+  Board,
+  BootstrapInfo,
+  CatalogLibrary,
+  DriversPayload,
+  FlashEvent,
+  InstalledLibrary,
+  LocaleMeta,
+  OperationStatus,
+  PackagesPayload,
+  SearchLibraryResult,
+  SerialPort,
+  SketchAnalysis,
+} from '../types';
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init);
+  const json = await res.json();
+  if (!res.ok || !json.success) {
+    throw new Error(json.error || `HTTP ${res.status}`);
+  }
+  return json.data as T;
+}
+
+export const api = {
+  bootstrap: () => request<BootstrapInfo>('/api/bootstrap'),
+  getStatus: () => request<OperationStatus>('/api/status'),
+  listLocales: () => request<LocaleMeta[]>('/api/locales'),
+  getLocale: async (code: string): Promise<Record<string, unknown>> => {
+    const res = await fetch(`/api/locales/${encodeURIComponent(code)}`);
+    if (!res.ok) throw new Error(`Locale ${code} not found`);
+    return res.json();
+  },
+  listBoards: () => request<Board[]>('/api/boards'),
+  rescanBoards: () => request<Board[]>('/api/boards/rescan', { method: 'POST' }),
+  getDossier: (id: string, lang: string) =>
+    request<{ markdown: string }>(`/api/boards/${encodeURIComponent(id)}/dossier?lang=${encodeURIComponent(lang)}`),
+  analyzeSketch: (code: string) =>
+    request<SketchAnalysis>('/api/sketch/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    }),
+  listPorts: () => request<SerialPort[]>('/api/ports'),
+  startFlash: (payload: {
+    code: string;
+    filename: string;
+    board_id: string;
+    port: string;
+    port_vid_pid: string;
+    erase_flash: boolean;
+    verify_boot: boolean;
+  }) =>
+    request<{ started: boolean }>('/api/flash', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  cancelOperation: () => request<{ cancelled: boolean }>('/api/flash/cancel', { method: 'POST' }),
+  getPackages: () => request<PackagesPayload>('/api/packages'),
+  installCore: (id: string, version: string) =>
+    request<{ started: boolean }>('/api/packages/core/install', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, version }),
+    }),
+  uninstallCore: (id: string) =>
+    request<{ started: boolean }>('/api/packages/core/uninstall', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+    }),
+  clearCache: () => request<{ cleared: boolean }>('/api/packages/cache/clear', { method: 'POST' }),
+  getLibraries: () =>
+    request<{ installed: InstalledLibrary[]; catalog: CatalogLibrary[] }>('/api/libraries'),
+  searchLibraries: (q: string) =>
+    request<SearchLibraryResult[]>(`/api/libraries/search?q=${encodeURIComponent(q)}`),
+  installLibrary: (spec: string) =>
+    request<{ started: boolean }>('/api/libraries/install', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ spec }),
+    }),
+  uninstallLibrary: (name: string) =>
+    request<{ started: boolean }>('/api/libraries/uninstall', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    }),
+  importZipLibrary: async (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return request<{ started: boolean }>('/api/libraries/import-zip', {
+      method: 'POST',
+      body: fd,
+    });
+  },
+  getDrivers: () => request<DriversPayload>('/api/drivers'),
+  launchDriver: (filename: string) =>
+    request<{ launched: boolean }>('/api/drivers/launch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename }),
+    }),
+  openDriversFolder: () => request<{ opened: boolean }>('/api/drivers/open-folder', { method: 'POST' }),
+  shutdown: () => request<{ stopping: boolean }>('/api/shutdown', { method: 'POST' }),
+};
+
+export function connectWS(onEvent: (ev: FlashEvent) => void): () => void {
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  let ws: WebSocket | null = null;
+  let closed = false;
+  let timer: number | undefined;
+
+  const open = () => {
+    if (closed) return;
+    ws = new WebSocket(`${proto}//${window.location.host}/ws`);
+    ws.onmessage = (msg) => {
+      try {
+        onEvent(JSON.parse(msg.data) as FlashEvent);
+      } catch {
+        // ignore malformed frames
+      }
+    };
+    ws.onclose = () => {
+      if (!closed) {
+        timer = window.setTimeout(open, 1500);
+      }
+    };
+  };
+  open();
+
+  return () => {
+    closed = true;
+    if (timer) window.clearTimeout(timer);
+    ws?.close();
+  };
+}

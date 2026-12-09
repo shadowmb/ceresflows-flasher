@@ -1,0 +1,146 @@
+{
+  "id": "arduino_mega_2560",
+  "name": "Arduino Mega 2560",
+  "family": "Arduino AVR",
+  "chip": "ATmega2560 (8-bit AVR)",
+  "architecture": "avr",
+  "core": "arduino:avr",
+  "core_version": "1.8.8",
+  "fqbn": "arduino:avr:mega",
+  "fallback_fqbns": [],
+  "usb_cdc_vid_pids": [],
+  "erase_flash_opt": "",
+  "build_properties": [],
+  "libraries": [
+    "ArduinoJson@6.21.5",
+    "Servo"
+  ],
+  "default_baud": 115200,
+  "supports_ota": false,
+  "vid_pids": [
+    "2341:0042",
+    "2341:0010",
+    "1A86:7523"
+  ],
+  "detect_patterns": [
+    "Arduino Mega 2560",
+    "arduino_mega_2560"
+  ],
+  "specs": {
+    "flash_kb": 256,
+    "ram_kb": 8,
+    "psram_kb": 0,
+    "clock_mhz": 16,
+    "logic_voltage": "5V",
+    "adc_bits": 10,
+    "buses": [
+      "serial",
+      "i2c",
+      "spi",
+      "uart",
+      "modbus"
+    ]
+  },
+  "tags": [
+    "5v",
+    "avr",
+    "serial",
+    "54-io",
+    "usb-b",
+    "modbus"
+  ],
+  "notes_en": "5V AVR board with 54 digital pins, 16 analog inputs, and 3 extra hardware UARTs for Modbus RTU.",
+  "notes_bg": "5V AVR платка с 54 цифрови пина, 16 аналогови входа и 3 допълнителни хардуерни UART-а за Modbus RTU.",
+  "pin_counts": {
+    "digital": 54,
+    "analog": 16,
+    "pwm": 15,
+    "i2c": 1,
+    "spi": 1,
+    "uart": 4
+  },
+  "electrical_specs": {
+    "logic_voltage": "5V",
+    "input_voltage": "7-12V (Vin) / 5V (USB)",
+    "max_current_per_pin": "40mA",
+    "analog_resolution": "10-bit",
+    "adc_max": 1023,
+    "adc_range": "0-5V"
+  },
+  "constraints": [
+    "SoftwareSerial not recommended (use hardware Serial1/2/3 instead)"
+  ],
+  "profile": "A",
+  "commands": [
+    {
+      "id": "PING",
+      "name": "Ping",
+      "category": "system"
+    },
+    {
+      "id": "INFO",
+      "name": "Info",
+      "category": "system"
+    },
+    {
+      "id": "STATUS",
+      "name": "System Status",
+      "category": "system"
+    },
+    {
+      "id": "RESET",
+      "name": "Hardware Reset",
+      "category": "system"
+    },
+    {
+      "id": "ANALOG",
+      "name": "Analog Read",
+      "category": "sensors"
+    },
+    {
+      "id": "DIGITAL_READ",
+      "name": "Digital Read",
+      "category": "sensors"
+    },
+    {
+      "id": "DIGITAL_WRITE",
+      "name": "Digital Write / Relay Set",
+      "category": "actuators"
+    },
+    {
+      "id": "PWM_WRITE",
+      "name": "PWM Write",
+      "category": "actuators"
+    },
+    {
+      "id": "SERVO_WRITE",
+      "name": "Servo Write",
+      "category": "actuators"
+    },
+    {
+      "id": "DHT_READ",
+      "name": "DHT Temperature & Humidity",
+      "category": "sensors"
+    },
+    {
+      "id": "ONEWIRE_READ_TEMP",
+      "name": "OneWire Temperature (DS18B20)",
+      "category": "sensors"
+    },
+    {
+      "id": "ULTRASONIC_TRIG_ECHO",
+      "name": "Ultrasonic Distance (HC-SR04)",
+      "category": "sensors"
+    },
+    {
+      "id": "PULSE_COUNT",
+      "name": "Pulse Counter",
+      "category": "sensors"
+    },
+    {
+      "id": "HX711_READ",
+      "name": "HX711 Load Cell",
+      "category": "sensors"
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+name: Release Portable Builds
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build Web UI
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+      - name: Go vet & test
+        run: |
+          go vet ./...
+          go test -v ./...
+
+  package:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build Web UI
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Package Linux amd64
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          bash scripts/build.sh "${VERSION:-dev}" "1.6.0"
+
+      - name: Package Windows amd64
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${VERSION:-dev}"
+          DIST="dist/ceresflows-flasher-windows-amd64"
+          mkdir -p "$DIST/bin"
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o "$DIST/ceresflows-flasher.exe" ./cmd/flasher
+          cp -r boards libraries drivers locales "$DIST/"
+          cp branding.json LICENSE README.md "$DIST/"
+          curl -fsSL "https://github.com/arduino/arduino-cli/releases/download/v1.6.0/arduino-cli_1.6.0_Windows_64bit.zip" -o /tmp/cli-win.zip
+          unzip -o /tmp/cli-win.zip arduino-cli.exe -d "$DIST/bin"
+          (cd "$DIST" && zip -r "../ceresflows-flasher-${VERSION}-windows-amd64.zip" .)
+
+      - name: Upload Release Artifacts
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            dist/*.tar.gz

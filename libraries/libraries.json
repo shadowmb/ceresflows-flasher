@@ -1,0 +1,68 @@
+{
+  "arduino_cli_version": "1.6.0",
+  "cores": [
+    {
+      "id": "esp32:esp32",
+      "version": "3.3.13",
+      "name": "ESP32 (Espressif Systems)",
+      "index_url": "https://espressif.github.io/arduino-esp32/package_esp32_index.json",
+      "approx_download_mb": 1226,
+      "approx_disk_mb": 4040,
+      "description_en": "Supports ESP32 WROOM-32, ESP32-S3, FireBeetle 2 ESP32-E, FireBeetle 2 ESP32-C6.",
+      "description_bg": "Поддържа ESP32 WROOM-32, ESP32-S3, FireBeetle 2 ESP32-E, FireBeetle 2 ESP32-C6."
+    },
+    {
+      "id": "arduino:renesas_uno",
+      "version": "1.6.0",
+      "name": "Arduino UNO R4 Boards",
+      "index_url": "",
+      "approx_download_mb": 154,
+      "approx_disk_mb": 557,
+      "description_en": "Supports Arduino Uno R4 WiFi and Uno R4 Minima (32-bit ARM Cortex-M4).",
+      "description_bg": "Поддържа Arduino Uno R4 WiFi и Uno R4 Minima (32-bit ARM Cortex-M4)."
+    },
+    {
+      "id": "esp8266:esp8266",
+      "version": "3.1.2",
+      "name": "ESP8266 Community",
+      "index_url": "https://arduino.esp8266.com/stable/package_esp8266com_index.json",
+      "approx_download_mb": 150,
+      "approx_disk_mb": 460,
+      "description_en": "Supports ESP8266 NodeMCU v2 and compatible ESP8266 boards.",
+      "description_bg": "Поддържа ESP8266 NodeMCU v2 и съвместими ESP8266 платки."
+    },
+    {
+      "id": "arduino:avr",
+      "version": "1.8.8",
+      "name": "Arduino AVR Boards",
+      "index_url": "",
+      "approx_download_mb": 55,
+      "approx_disk_mb": 160,
+      "description_en": "Supports Arduino Mega 2560, Uno R3, and Nano (New & Old Bootloader).",
+      "description_bg": "Поддържа Arduino Mega 2560, Uno R3 и Nano (New & Old Bootloader)."
+    }
+  ],
+  "libraries": [
+    {
+      "name": "ArduinoJson",
+      "version": "6.21.5",
+      "auto_install": true,
+      "description_en": "JSON serialization/deserialization (v6 API required by CeresFlows firmware).",
+      "description_bg": "JSON сериализация/десериализация (v6 API, изискван от CeresFlows firmware)."
+    },
+    {
+      "name": "PubSubClient",
+      "version": "2.8.0",
+      "auto_install": true,
+      "description_en": "MQTT client library for WiFi-capable controllers.",
+      "description_bg": "MQTT клиентска библиотека за WiFi контролери."
+    },
+    {
+      "name": "Servo",
+      "version": "",
+      "auto_install": true,
+      "description_en": "Standard Arduino Servo motor control library (used on AVR boards).",
+      "description_bg": "Стандартна библиотека за управление на серво мотори (AVR платки)."
+    }
+  ]
+}

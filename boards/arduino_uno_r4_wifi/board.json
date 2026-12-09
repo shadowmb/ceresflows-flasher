@@ -1,0 +1,197 @@
+{
+  "id": "arduino_uno_r4_wifi",
+  "name": "Arduino Uno R4 WiFi",
+  "family": "Arduino R4",
+  "chip": "Renesas RA4M1 + ESP32-S3",
+  "architecture": "arm-cortex-m4",
+  "core": "arduino:renesas_uno",
+  "core_version": "1.6.0",
+  "fqbn": "arduino:renesas_uno:unor4wifi",
+  "fallback_fqbns": [],
+  "usb_cdc_vid_pids": [],
+  "erase_flash_opt": "",
+  "build_properties": [
+    "compiler.cpp.extra_flags=-DARDUINOJSON_ENABLE_STD_STREAM=0"
+  ],
+  "libraries": [
+    "ArduinoJson@6.21.5",
+    "PubSubClient@2.8.0"
+  ],
+  "default_baud": 115200,
+  "supports_ota": false,
+  "vid_pids": [
+    "2341:1002"
+  ],
+  "detect_patterns": [
+    "Arduino Uno R4 WiFi",
+    "arduino_uno_r4_wifi",
+    "#include <WiFiS3.h>"
+  ],
+  "specs": {
+    "flash_kb": 256,
+    "ram_kb": 32,
+    "psram_kb": 0,
+    "clock_mhz": 48,
+    "logic_voltage": "5V",
+    "adc_bits": 14,
+    "buses": [
+      "wifi",
+      "serial",
+      "i2c",
+      "spi",
+      "uart",
+      "modbus"
+    ]
+  },
+  "tags": [
+    "5v",
+    "wifi",
+    "usb-c",
+    "arm",
+    "renesas",
+    "qwiic"
+  ],
+  "notes_en": "Connect via the USB-C port. No extra USB driver needed on Windows 10/11.",
+  "notes_bg": "Свържете през USB-C порта. Не е нужен допълнителен USB драйвер под Windows 10/11.",
+  "pin_counts": {
+    "digital": 14,
+    "analog": 6,
+    "pwm": 6,
+    "i2c": 1,
+    "spi": 1,
+    "uart": 2
+  },
+  "electrical_specs": {
+    "logic_voltage": "5V",
+    "input_voltage": "6-24V (Vin) / 5V (USB-C)",
+    "max_current_per_pin": "8mA",
+    "analog_resolution": "14-bit",
+    "adc_max": 16383,
+    "adc_range": "0-5V"
+  },
+  "constraints": [
+    "Lower current limit per pin (8mA) vs Uno R3",
+    "Some AVR-specific libraries may not work"
+  ],
+  "profile": "B",
+  "commands": [
+    {
+      "id": "PING",
+      "name": "Ping",
+      "category": "system"
+    },
+    {
+      "id": "INFO",
+      "name": "Info",
+      "category": "system"
+    },
+    {
+      "id": "STATUS",
+      "name": "System Status",
+      "category": "system"
+    },
+    {
+      "id": "RESET",
+      "name": "Hardware Reset",
+      "category": "system"
+    },
+    {
+      "id": "ANALOG",
+      "name": "Analog Read",
+      "category": "sensors"
+    },
+    {
+      "id": "DIGITAL_READ",
+      "name": "Digital Read",
+      "category": "sensors"
+    },
+    {
+      "id": "DIGITAL_WRITE",
+      "name": "Digital Write / Relay Set",
+      "category": "actuators"
+    },
+    {
+      "id": "PWM_WRITE",
+      "name": "PWM Write",
+      "category": "actuators"
+    },
+    {
+      "id": "DHT_READ",
+      "name": "DHT Temperature & Humidity",
+      "category": "sensors"
+    },
+    {
+      "id": "ONEWIRE_READ_TEMP",
+      "name": "OneWire Temp (DS18B20)",
+      "category": "sensors"
+    },
+    {
+      "id": "ONEWIRE_SCAN",
+      "name": "OneWire Bus Scan",
+      "category": "protocols"
+    },
+    {
+      "id": "ULTRASONIC_TRIG_ECHO",
+      "name": "Ultrasonic Distance",
+      "category": "sensors"
+    },
+    {
+      "id": "PULSE_READ",
+      "name": "Pulse Reader (Flow & Volume)",
+      "category": "sensors"
+    },
+    {
+      "id": "PULSE_COUNT",
+      "name": "Pulse Counter (Legacy)",
+      "category": "sensors"
+    },
+    {
+      "id": "HX711_READ",
+      "name": "HX711 Load Cell",
+      "category": "sensors"
+    },
+    {
+      "id": "I2C_SCAN",
+      "name": "I2C Bus Scanner",
+      "category": "protocols"
+    },
+    {
+      "id": "I2C_TRANSFER",
+      "name": "I2C Protocol",
+      "category": "protocols"
+    },
+    {
+      "id": "I2C_SEQUENCE",
+      "name": "I2C Sequence",
+      "category": "i2c"
+    },
+    {
+      "id": "I2C_UART_BRIDGE",
+      "name": "I2C UART Bridge",
+      "category": "i2c"
+    },
+    {
+      "id": "SPI_TRANSFER",
+      "name": "SPI Protocol",
+      "category": "protocols"
+    },
+    {
+      "id": "UART_TRANSFER",
+      "name": "UART / Serial Bridge",
+      "category": "protocols"
+    },
+    {
+      "id": "MODBUS_RTU",
+      "name": "Modbus RTU",
+      "category": "protocols"
+    },
+    {
+      "id": "MODBUS_SCAN",
+      "name": "Modbus Bus Scanner",
+      "category": "protocols"
+    }
+  ],
+  "features": [
+    "Captive Portal WiFi Setup"
+  ]
+}

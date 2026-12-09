@@ -1,0 +1,210 @@
+{
+  "id": "esp32_s3_n16r8",
+  "name": "ESP32-S3 N16R8 (16MB / OPI PSRAM)",
+  "family": "ESP32",
+  "chip": "ESP32-S3 (Xtensa LX7 Dual-Core)",
+  "architecture": "xtensa-esp32s3",
+  "core": "esp32:esp32",
+  "core_version": "3.3.13",
+  "fqbn": "esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB",
+  "fallback_fqbns": [],
+  "usb_cdc_vid_pids": [
+    "303A:1001"
+  ],
+  "erase_flash_opt": "EraseFlash=all",
+  "build_properties": [],
+  "libraries": [
+    "ArduinoJson@6.21.5",
+    "PubSubClient@2.8.0"
+  ],
+  "default_baud": 115200,
+  "supports_ota": true,
+  "vid_pids": [
+    "303A:1001",
+    "1A86:55D3",
+    "10C4:EA60"
+  ],
+  "detect_patterns": [
+    "ESP32-S3 N16R8",
+    "esp32_s3_n16r8"
+  ],
+  "specs": {
+    "flash_kb": 16384,
+    "ram_kb": 512,
+    "psram_kb": 8192,
+    "clock_mhz": 240,
+    "logic_voltage": "3.3V",
+    "adc_bits": 12,
+    "buses": [
+      "wifi",
+      "serial",
+      "i2c",
+      "spi",
+      "uart",
+      "modbus"
+    ]
+  },
+  "tags": [
+    "3.3v",
+    "wifi",
+    "esp32",
+    "esp32-s3",
+    "16mb",
+    "psram",
+    "usb-c",
+    "ota"
+  ],
+  "notes_en": "Dual USB-C board (UART and USB). Both ports work — native USB automatically enables CDCOnBoot=cdc. Avoid GPIO 26, 33-37 (reserved for Octal PSRAM).",
+  "notes_bg": "Платка с два USB-C порта (UART и USB). Работят и двата — при нативния USB автоматично се включва CDCOnBoot=cdc. Не използвайте GPIO 26, 33-37 (заети от Octal PSRAM).",
+  "pin_counts": {
+    "digital": 26,
+    "analog": 18,
+    "pwm": 24,
+    "i2c": 2,
+    "spi": 1,
+    "uart": 2
+  },
+  "electrical_specs": {
+    "logic_voltage": "3.3V",
+    "input_voltage": "5V (Dual USB-C) or 5V (5V0 pin)",
+    "max_current_per_pin": "40mA",
+    "analog_resolution": "12-bit",
+    "adc_max": 4095,
+    "adc_range": "0-3.3V"
+  },
+  "constraints": [
+    "Logic voltage is 3.3V — do NOT connect 5V signals directly to GPIO pins without level shifting.",
+    "CRITICAL: GPIO 26, 33, 34, 35, 36, 37 are permanently wired to the Octal PSRAM and Flash bus. Accessing these pins causes an immediate CPU crash (Core Panic).",
+    "ADC1 pins (GPIO 1 to 7, GPIO 10) are fully WiFi-safe and can read analog sensors while WiFi is transmitting.",
+    "ADC2 pins (GPIO 11 to 18) share the RF SAR ADC and cannot read analog values reliably when WiFi is active.",
+    "GPIO 19 (USB D-) and GPIO 20 (USB D+) are used by the Native USB OTG port.",
+    "GPIO 43 (U0TXD) and GPIO 44 (U0RXD) are used by the onboard USB-to-UART bridge port.",
+    "GPIO 46 is input-only and functions as a boot strapping pin.",
+    "GPIO 48 is connected to the onboard WS2812 addressable RGB LED.",
+    "GPIO 0 has an onboard BOOT button with a pull-up resistor. Avoid pulling LOW during reset unless entering bootloader mode.",
+    "Dual USB architecture: UART Type-C port is recommended for 24/7 server connection as COM port does not disconnect during resets."
+  ],
+  "profile": "B",
+  "commands": [
+    {
+      "id": "PING",
+      "name": "Ping",
+      "category": "system"
+    },
+    {
+      "id": "INFO",
+      "name": "Info",
+      "category": "system"
+    },
+    {
+      "id": "STATUS",
+      "name": "System Status",
+      "category": "system"
+    },
+    {
+      "id": "RESET",
+      "name": "Hardware Reset",
+      "category": "system"
+    },
+    {
+      "id": "CLEAR_WIFI",
+      "name": "Clear WiFi Credentials",
+      "category": "system"
+    },
+    {
+      "id": "ANALOG",
+      "name": "Analog Read",
+      "category": "sensors"
+    },
+    {
+      "id": "DIGITAL_READ",
+      "name": "Digital Read",
+      "category": "sensors"
+    },
+    {
+      "id": "DIGITAL_WRITE",
+      "name": "Digital Write / Relay Set",
+      "category": "actuators"
+    },
+    {
+      "id": "PWM_WRITE",
+      "name": "PWM Write",
+      "category": "actuators"
+    },
+    {
+      "id": "DHT_READ",
+      "name": "DHT Temperature & Humidity",
+      "category": "sensors"
+    },
+    {
+      "id": "ONEWIRE_READ_TEMP",
+      "name": "OneWire Temp (DS18B20)",
+      "category": "sensors"
+    },
+    {
+      "id": "ONEWIRE_SCAN",
+      "name": "OneWire Scanner",
+      "category": "sensors"
+    },
+    {
+      "id": "ULTRASONIC_TRIG_ECHO",
+      "name": "Ultrasonic Distance",
+      "category": "sensors"
+    },
+    {
+      "id": "PULSE_READ",
+      "name": "Pulse Reader (Flow & Volume)",
+      "category": "sensors"
+    },
+    {
+      "id": "PULSE_COUNT",
+      "name": "Pulse Counter (Legacy)",
+      "category": "sensors"
+    },
+    {
+      "id": "HX711_READ",
+      "name": "HX711 Load Cell",
+      "category": "sensors"
+    },
+    {
+      "id": "I2C_SEQUENCE",
+      "name": "I2C Atomic Sequence Driver",
+      "category": "protocols"
+    },
+    {
+      "id": "I2C_SCAN",
+      "name": "I2C Bus Scanner",
+      "category": "protocols"
+    },
+    {
+      "id": "I2C_TRANSFER",
+      "name": "I2C Protocol",
+      "category": "protocols"
+    },
+    {
+      "id": "SPI_TRANSFER",
+      "name": "SPI Protocol",
+      "category": "protocols"
+    },
+    {
+      "id": "UART_TRANSFER",
+      "name": "UART / Serial Bridge",
+      "category": "protocols"
+    },
+    {
+      "id": "MODBUS_RTU",
+      "name": "Modbus RTU",
+      "category": "protocols"
+    },
+    {
+      "id": "MODBUS_SCAN",
+      "name": "Modbus Scanner",
+      "category": "protocols"
+    }
+  ],
+  "features": [
+    "Captive Portal WiFi Setup",
+    "Deep Sleep Mode",
+    "OTA Update Support"
+  ]
+}
