@@ -670,9 +670,14 @@ func (s *Server) handleOTAFirewallStatus(w http.ResponseWriter, r *http.Request)
 		writeOK(w, map[string]any{"allowed": true, "os": runtime.GOOS})
 		return
 	}
-	cmd := exec.Command("netsh", "advfirewall", "firewall", "show", "rule", "name=CeresFlows Flasher OTA")
-	err := cmd.Run()
-	writeOK(w, map[string]any{"allowed": err == nil, "os": runtime.GOOS})
+	allowOK := exec.Command("netsh", "advfirewall", "firewall", "show", "rule", "name=CeresFlows Flasher OTA").Run() == nil
+	hasBlock := false
+	if out, err := exec.Command("netsh", "advfirewall", "firewall", "show", "rule", "name=ceresflows-flasher").Output(); err == nil {
+		if strings.Contains(strings.ToLower(string(out)), "block") {
+			hasBlock = true
+		}
+	}
+	writeOK(w, map[string]any{"allowed": allowOK && !hasBlock, "os": runtime.GOOS})
 }
 
 func (s *Server) handleOTAAllowFirewall(w http.ResponseWriter, r *http.Request) {
@@ -692,8 +697,8 @@ func (s *Server) handleOTAAllowFirewall(w http.ResponseWriter, r *http.Request) 
 	if resolved, err := filepath.EvalSymlinks(exePath); err == nil {
 		exePath = resolved
 	}
-	// Delete any old rule with same name then add inbound allow rule via elevated UAC prompt
-	ruleArgs := `netsh advfirewall firewall delete rule name="CeresFlows Flasher OTA" >nul 2>&1 & netsh advfirewall firewall add rule name="CeresFlows Flasher OTA" dir=in action=allow program="` + exePath + `" enable=yes profile=any`
+	// Remove ANY stale/auto-created Windows Block rules for this exe (Block always overrides Allow in Windows Firewall!), then add clean Allow rule.
+	ruleArgs := `netsh advfirewall firewall delete rule name=all program="` + exePath + `" >nul 2>&1 & netsh advfirewall firewall delete rule name="CeresFlows Flasher OTA" >nul 2>&1 & netsh advfirewall firewall add rule name="CeresFlows Flasher OTA" dir=in action=allow program="` + exePath + `" enable=yes profile=any`
 	psCmd := `Start-Process cmd.exe -Verb RunAs -Wait -ArgumentList '/c','` + strings.ReplaceAll(ruleArgs, "'", "''") + `'`
 	cmd := exec.Command("powershell", "-NoProfile", "-Command", psCmd)
 	if out, err := cmd.CombinedOutput(); err != nil {

@@ -283,7 +283,8 @@ func PushOTA(ctx context.Context, targetIP string, udpPort int, binPath string, 
 		return fmt.Errorf("failed to send OTA_UPDATE packet: %w", err)
 	}
 
-	// Wait briefly for controller acknowledgement (OTA_STARTING or error)
+	// Wait briefly for controller acknowledgement (OTA_STARTING or error),
+	// and keep listening in the background in case the controller sends ERR_OTA_FAILED.
 	_ = udpConn.SetReadDeadline(time.Now().Add(5 * time.Second))
 	ackBuf := make([]byte, 1024)
 	if n, err := udpConn.Read(ackBuf); err == nil && n > 0 {
@@ -295,6 +296,18 @@ func PushOTA(ctx context.Context, targetIP string, udpPort int, binPath string, 
 			return fmt.Errorf("controller rejected OTA: %s", reply)
 		}
 	}
+
+	// Listen for any subsequent UDP error reply (e.g. ERR_OTA_FAILED) while waiting for HTTP download
+	go func() {
+		_ = udpConn.SetReadDeadline(time.Now().Add(85 * time.Second))
+		errBuf := make([]byte, 1024)
+		if n, err := udpConn.Read(errBuf); err == nil && n > 0 {
+			reply := strings.TrimSpace(string(errBuf[:n]))
+			if strings.Contains(reply, `"ok":0`) {
+				finish(fmt.Errorf("controller reported OTA failure: %s (check Windows Firewall / LAN reachability)", reply))
+			}
+		}
+	}()
 
 	// Wait for controller to download the .bin file (up to 90s)
 	select {
