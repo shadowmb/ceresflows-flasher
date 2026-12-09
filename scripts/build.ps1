@@ -34,6 +34,7 @@ foreach ($dir in @("boards", "libraries", "drivers", "locales", "presets")) {
     Copy-Item -Recurse -Force (Join-Path $Root $dir) $target
 }
 Copy-Item -Force "$Root\branding.json" "$DistDir\branding.json"
+Copy-Item -Force "$Root\CHANGELOG.md" "$DistDir\CHANGELOG.md"
 Copy-Item -Force "$Root\LICENSE" "$DistDir\LICENSE"
 Copy-Item -Force "$Root\README.md" "$DistDir\README.md"
 
@@ -57,6 +58,7 @@ $zipItems = @(
     "$DistDir\locales",
     "$DistDir\presets",
     "$DistDir\branding.json",
+    "$DistDir\CHANGELOG.md",
     "$DistDir\LICENSE",
     "$DistDir\README.md"
 )

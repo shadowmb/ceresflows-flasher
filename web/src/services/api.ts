@@ -27,6 +27,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   bootstrap: () => request<BootstrapInfo>('/api/bootstrap'),
+  getChangelog: () => request<{ markdown: string; version: string }>('/api/changelog'),
   getStatus: () => request<OperationStatus>('/api/status'),
   listLocales: () => request<LocaleMeta[]>('/api/locales'),
   getLocale: async (code: string): Promise<Record<string, unknown>> => {

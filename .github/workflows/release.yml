@@ -61,7 +61,7 @@ jobs:
           mkdir -p "$DIST/bin"
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o "$DIST/ceresflows-flasher.exe" ./cmd/flasher
           cp -r boards libraries drivers locales presets "$DIST/"
-          cp branding.json LICENSE README.md "$DIST/"
+          cp branding.json CHANGELOG.md LICENSE README.md "$DIST/"
           curl -fsSL "https://github.com/arduino/arduino-cli/releases/download/v1.6.0/arduino-cli_1.6.0_Windows_64bit.zip" -o /tmp/cli-win.zip
           unzip -o /tmp/cli-win.zip arduino-cli.exe -d "$DIST/bin"
           (cd "$DIST" && zip -r "../ceresflows-flasher-${VERSION}-windows-amd64.zip" .)

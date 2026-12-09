@@ -56,6 +56,7 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("/ws", s.handleWS)
 	mux.HandleFunc("/api/bootstrap", s.handleBootstrap)
+	mux.HandleFunc("/api/changelog", s.handleChangelog)
 	mux.HandleFunc("/api/status", s.handleStatus)
 	mux.HandleFunc("/api/locales", s.handleListLocales)
 	mux.HandleFunc("/api/locales/", s.handleGetLocale)
@@ -156,6 +157,10 @@ func (s *Server) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 	if raw, err := os.ReadFile(filepath.Join(s.rootDir, "branding.json")); err == nil {
 		_ = json.Unmarshal(raw, &branding)
 	}
+	// Prefer latest version heading from CHANGELOG.md so UI version never drifts
+	if ver := latestChangelogVersion(filepath.Join(s.rootDir, "CHANGELOG.md")); ver != "" {
+		branding["version"] = ver
+	}
 	cliOK, cliPath := s.cliMgr.CLIAvailable()
 	writeOK(w, map[string]any{
 		"branding":      branding,
@@ -163,6 +168,34 @@ func (s *Server) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 		"arch":          runtime.GOARCH,
 		"cli_available": cliOK,
 		"cli_path":      cliPath,
+	})
+}
+
+func latestChangelogVersion(path string) string {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "## [") {
+			if end := strings.Index(line, "]"); end > 4 {
+				return strings.TrimSpace(line[4:end])
+			}
+		}
+	}
+	return ""
+}
+
+func (s *Server) handleChangelog(w http.ResponseWriter, r *http.Request) {
+	raw, err := os.ReadFile(filepath.Join(s.rootDir, "CHANGELOG.md"))
+	if err != nil {
+		writeOK(w, map[string]string{"markdown": "", "version": ""})
+		return
+	}
+	writeOK(w, map[string]string{
+		"markdown": string(raw),
+		"version":  latestChangelogVersion(filepath.Join(s.rootDir, "CHANGELOG.md")),
 	})
 }
 

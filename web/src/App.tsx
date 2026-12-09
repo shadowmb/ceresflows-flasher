@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Cpu, Zap, Package, Wrench, Power, Globe, AlertTriangle, Terminal } from 'lucide-react';
+import { Cpu, Zap, Package, Wrench, Power, Globe, AlertTriangle, Terminal, X, History } from 'lucide-react';
 import { api, connectWS } from './services/api';
 import { I18nProvider, useI18n } from './i18n';
 import { FlasherView } from './components/FlasherView';
@@ -24,6 +24,8 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
   const [packages, setPackages] = useState<PackagesPayload | null>(null);
   const [showPackages, setShowPackages] = useState(false);
   const [showDrivers, setShowDrivers] = useState(false);
+  const [showChangelog, setShowChangelog] = useState(false);
+  const [changelogMd, setChangelogMd] = useState('');
   const [stopped, setStopped] = useState(false);
 
   const [flashBusy, setFlashBusy] = useState(false);
@@ -194,7 +196,21 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
               <Zap className="w-5 h-5 text-emerald-400" />
             </div>
             <div>
-              <h1 className="font-bold text-white text-sm sm:text-base leading-tight">{appName}</h1>
+              <div className="flex items-center gap-2">
+                <h1 className="font-bold text-white text-sm sm:text-base leading-tight">{appName}</h1>
+                {bootstrap?.branding.version && (
+                  <button
+                    onClick={() => {
+                      setShowChangelog(true);
+                      api.getChangelog().then((c) => setChangelogMd(c.markdown || '')).catch(() => {});
+                    }}
+                    title="Changelog"
+                    className="px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono text-emerald-400 cursor-pointer"
+                  >
+                    v{bootstrap.branding.version}
+                  </button>
+                )}
+              </div>
               {subtitle && <p className="text-[11px] text-slate-400 hidden sm:block">{subtitle}</p>}
             </div>
           </div>
@@ -341,6 +357,33 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
       />
 
       <DriversModal open={showDrivers} onClose={() => setShowDrivers(false)} />
+
+      {showChangelog && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4"
+          onClick={() => setShowChangelog(false)}
+        >
+          <div
+            className="w-full max-w-2xl max-h-[82vh] bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+              <h2 className="text-base font-bold text-white flex items-center gap-2">
+                <History className="w-4 h-4 text-emerald-400" /> Changelog (v{bootstrap?.branding.version})
+              </h2>
+              <button
+                onClick={() => setShowChangelog(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <pre className="p-5 overflow-y-auto text-xs font-mono text-slate-300 whitespace-pre-wrap leading-relaxed">
+              {changelogMd || 'CHANGELOG.md'}
+            </pre>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
