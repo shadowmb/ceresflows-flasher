@@ -122,6 +122,7 @@ export const api = {
       body: JSON.stringify({ line }),
     }),
   otaDiscover: () => request<DiscoveredController[]>('/api/ota/discover'),
+  otaAllowFirewall: () => request<{ ok: boolean; program?: string }>('/api/ota/allow-firewall', { method: 'POST' }),
   startOTAFlash: (payload: {
     code: string;
     filename: string;

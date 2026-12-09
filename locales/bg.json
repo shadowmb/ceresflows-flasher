@@ -157,6 +157,9 @@
     "no_devices": "Няма открити WiFi контролери. Натиснете „Сканирай мрежата“ или въведете IP ръчно.",
     "flash_ota_btn": "Компилирай и качи през WiFi OTA",
     "hint": "Контролерът трябва вече да работи с WiFi firmware с включена OTA функция. При първи OTA трансфер Windows Firewall може да поиска разрешение.",
-    "not_supported": "Избраната платка не поддържа WiFi OTA."
+    "not_supported": "Избраната платка не поддържа WiFi OTA.",
+    "allow_firewall": "Разреши OTA в Windows Firewall (1 клик)",
+    "firewall_ok": "Правилото в Windows Firewall е добавено! Опитайте WiFi OTA отново.",
+    "no_ota_badge": "Без OTA"
   }
 }

@@ -69,6 +69,14 @@ func Map(rawLog string) *MappedError {
 		}
 	}
 
+	if strings.Contains(lower, "timed out waiting for controller") && strings.Contains(lower, "download") {
+		return &MappedError{
+			Code:      "OTA_FIREWALL_TIMEOUT",
+			MessageEN: "The controller received the OTA command, but could not download the firmware from this PC. This is usually blocked by Windows Firewall — click 'Allow Windows Firewall' below (one-time) and try again.",
+			MessageBG: "Контролерът получи OTA командата, но не успя да изтегли файла от компютъра. Най-често това се блокира от Windows Firewall — натиснете бутона „Разреши Windows Firewall“ по-долу (еднократно) и опитайте отново.",
+		}
+	}
+
 	if strings.Contains(lower, "sketch too big") || strings.Contains(lower, "overflowed by") {
 		return &MappedError{
 			Code:      "FLASH_OVERFLOW",

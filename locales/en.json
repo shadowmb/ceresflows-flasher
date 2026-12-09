@@ -157,6 +157,9 @@
     "no_devices": "No WiFi controllers discovered yet. Click Scan LAN or enter the IP manually.",
     "flash_ota_btn": "Compile & Push via WiFi OTA",
     "hint": "Controller must already run WiFi firmware with OTA enabled. Windows Firewall may ask permission on first OTA transfer.",
-    "not_supported": "Selected board does not support WiFi OTA."
+    "not_supported": "Selected board does not support WiFi OTA.",
+    "allow_firewall": "Allow OTA in Windows Firewall (1-click)",
+    "firewall_ok": "Windows Firewall rule added! Try WiFi OTA now.",
+    "no_ota_badge": "No OTA"
   }
 }

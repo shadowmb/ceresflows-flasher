@@ -1020,6 +1020,7 @@ func (m *Manager) CompileAndOTA(parent context.Context, req OTARequest, board bo
 			Type:        "error",
 			Stage:       "upload",
 			Message:     err.Error(),
+			MappedError: errormap.Map(err.Error()),
 			DurationSec: round1(time.Since(start).Seconds()),
 		})
 		return err

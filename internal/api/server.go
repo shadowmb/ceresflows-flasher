@@ -77,6 +77,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/serial/send", s.handleSerialSend)
 	mux.HandleFunc("/api/ota/discover", s.handleOTADiscover)
 	mux.HandleFunc("/api/ota/flash", s.handleOTAFlash)
+	mux.HandleFunc("/api/ota/allow-firewall", s.handleOTAAllowFirewall)
 
 	mux.HandleFunc("/api/packages", s.handlePackages)
 	mux.HandleFunc("/api/packages/core/install", s.handleCoreInstall)
@@ -661,6 +662,34 @@ func (s *Server) handleOTAFlash(w http.ResponseWriter, r *http.Request) {
 		_ = s.cliMgr.CompileAndOTA(context.Background(), req, board, s.broadcast)
 	}()
 	writeOK(w, map[string]bool{"started": true})
+}
+
+func (s *Server) handleOTAAllowFirewall(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "POST required")
+		return
+	}
+	if runtime.GOOS != "windows" {
+		writeOK(w, map[string]any{"ok": true, "message": "Only needed on Windows"})
+		return
+	}
+	exePath, err := os.Executable()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if resolved, err := filepath.EvalSymlinks(exePath); err == nil {
+		exePath = resolved
+	}
+	// Delete any old rule with same name then add inbound allow rule via elevated UAC prompt
+	ruleArgs := `netsh advfirewall firewall delete rule name="CeresFlows Flasher OTA" >nul 2>&1 & netsh advfirewall firewall add rule name="CeresFlows Flasher OTA" dir=in action=allow program="` + exePath + `" enable=yes profile=any`
+	psCmd := `Start-Process cmd.exe -Verb RunAs -Wait -ArgumentList '/c','` + strings.ReplaceAll(ruleArgs, "'", "''") + `'`
+	cmd := exec.Command("powershell", "-NoProfile", "-Command", psCmd)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		writeErr(w, http.StatusBadRequest, "Firewall elevation cancelled or failed: "+strings.TrimSpace(string(out)))
+		return
+	}
+	writeOK(w, map[string]any{"ok": true, "program": exePath})
 }
 
 func (s *Server) handleShutdown(w http.ResponseWriter, r *http.Request) {

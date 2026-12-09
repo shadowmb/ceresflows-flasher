@@ -21,6 +21,7 @@ import {
   Wrench,
   Wifi,
   Radar,
+  ShieldCheck,
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useI18n } from '../i18n';
@@ -105,6 +106,8 @@ export const FlasherView: React.FC<Props> = ({
   const [otaPort, setOtaPort] = useState(8888);
   const [lanDevices, setLanDevices] = useState<DiscoveredController[]>([]);
   const [scanningLan, setScanningLan] = useState(false);
+  const [fwBusy, setFwBusy] = useState(false);
+  const [fwMsg, setFwMsg] = useState('');
   const [showLog, setShowLog] = useState(false);
   const [copiedLog, setCopiedLog] = useState(false);
 
@@ -119,6 +122,19 @@ export const FlasherView: React.FC<Props> = ({
       setUploadMode('usb');
     }
   }, [selectedBoard?.id]);
+
+  const handleAllowFirewall = async () => {
+    setFwBusy(true);
+    setFwMsg('');
+    try {
+      await api.otaAllowFirewall();
+      setFwMsg(t('ota.firewall_ok'));
+    } catch (e: unknown) {
+      setFwMsg(String(e));
+    } finally {
+      setFwBusy(false);
+    }
+  };
 
   const handleScanLan = async () => {
     setScanningLan(true);
@@ -559,27 +575,48 @@ export const FlasherView: React.FC<Props> = ({
                     {lanDevices.map((d) => (
                       <button
                         key={d.ip}
+                        disabled={!d.supports_ota}
                         onClick={() => {
                           setOtaIP(d.ip);
                           if (d.port) setOtaPort(d.port);
                         }}
-                        className={`w-full text-left px-3 py-2 rounded-xl border text-xs transition flex items-center justify-between gap-2 cursor-pointer ${
-                          otaIP === d.ip
-                            ? 'bg-sky-500/15 border-sky-500 text-white'
-                            : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700'
+                        className={`w-full text-left px-3 py-2 rounded-xl border text-xs transition flex items-center justify-between gap-2 ${
+                          !d.supports_ota
+                            ? 'bg-slate-950/30 border-slate-800/60 text-slate-500 opacity-60 cursor-not-allowed'
+                            : otaIP === d.ip
+                              ? 'bg-sky-500/15 border-sky-500 text-white cursor-pointer'
+                              : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700 cursor-pointer'
                         }`}
                       >
                         <div className="min-w-0">
-                          <div className="font-semibold truncate">{d.model || 'CeresFlows Controller'}</div>
+                          <div className="font-semibold truncate flex items-center gap-2">
+                            <span>{d.model || 'CeresFlows Controller'}</span>
+                            {!d.supports_ota && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">
+                                {t('ota.no_ota_badge')}
+                              </span>
+                            )}
+                          </div>
                           <div className="text-[11px] font-mono text-slate-400">
                             {d.ip}:{d.port} {d.version ? `· v${d.version}` : ''}
                           </div>
                         </div>
-                        <Wifi className="w-4 h-4 text-sky-400 shrink-0" />
+                        <Wifi className={`w-4 h-4 shrink-0 ${d.supports_ota ? 'text-sky-400' : 'text-slate-600'}`} />
                       </button>
                     ))}
                   </div>
                 )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <button
+                    disabled={fwBusy}
+                    onClick={handleAllowFirewall}
+                    className="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 font-semibold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" /> {t('ota.allow_firewall')}
+                  </button>
+                  {fwMsg && <span className="text-[11px] text-emerald-300">{fwMsg}</span>}
+                </div>
               </div>
             ) : ports.length === 0 ? (
               <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-2 text-xs text-slate-400">
@@ -793,6 +830,18 @@ export const FlasherView: React.FC<Props> = ({
                   : flashResult.mapped_error.message_en
                 : flashResult.message}
             </p>
+            {flashResult.mapped_error?.code === 'OTA_FIREWALL_TIMEOUT' && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  disabled={fwBusy}
+                  onClick={handleAllowFirewall}
+                  className="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ShieldCheck className="w-4 h-4" /> {t('ota.allow_firewall')}
+                </button>
+                {fwMsg && <span className="text-xs text-emerald-300">{fwMsg}</span>}
+              </div>
+            )}
             {flashResult.suggested_libs && flashResult.suggested_libs.length > 0 && (
               <div className="flex flex-wrap gap-2 pt-1">
                 {flashResult.suggested_libs.slice(0, 4).map((lib) => (

@@ -17,7 +17,6 @@ if ($LASTEXITCODE -ne 0) { throw "Web UI build failed" }
 Pop-Location
 
 Write-Host "=== [2/4] Building Go binary (Windows amd64, CGO_ENABLED=0) ===" -ForegroundColor Cyan
-if (Test-Path $DistDir) { Remove-Item -Recurse -Force $DistDir }
 New-Item -ItemType Directory -Force -Path $DistDir, "$DistDir\bin" | Out-Null
 
 Push-Location $Root
@@ -28,12 +27,12 @@ go build -ldflags="-s -w" -o "$DistDir\ceresflows-flasher.exe" ./cmd/flasher
 if ($LASTEXITCODE -ne 0) { throw "Go build failed" }
 Pop-Location
 
-Write-Host "=== [3/4] Copying external assets (boards, libraries, drivers, locales, branding) ===" -ForegroundColor Cyan
-Copy-Item -Recurse -Force "$Root\boards" "$DistDir\boards"
-Copy-Item -Recurse -Force "$Root\libraries" "$DistDir\libraries"
-Copy-Item -Recurse -Force "$Root\drivers" "$DistDir\drivers"
-Copy-Item -Recurse -Force "$Root\locales" "$DistDir\locales"
-Copy-Item -Recurse -Force "$Root\presets" "$DistDir\presets"
+Write-Host "=== [3/4] Copying external assets (boards, libraries, drivers, locales, presets, branding) ===" -ForegroundColor Cyan
+foreach ($dir in @("boards", "libraries", "drivers", "locales", "presets")) {
+    $target = Join-Path $DistDir $dir
+    if (Test-Path $target) { Remove-Item -Recurse -Force $target }
+    Copy-Item -Recurse -Force (Join-Path $Root $dir) $target
+}
 Copy-Item -Force "$Root\branding.json" "$DistDir\branding.json"
 Copy-Item -Force "$Root\LICENSE" "$DistDir\LICENSE"
 Copy-Item -Force "$Root\README.md" "$DistDir\README.md"
@@ -49,6 +48,18 @@ if (!$SkipCliDownload) {
 }
 
 if (Test-Path $ZipPath) { Remove-Item -Force $ZipPath }
-Compress-Archive -Path "$DistDir\*" -DestinationPath $ZipPath -Force
+$zipItems = @(
+    "$DistDir\ceresflows-flasher.exe",
+    "$DistDir\bin",
+    "$DistDir\boards",
+    "$DistDir\libraries",
+    "$DistDir\drivers",
+    "$DistDir\locales",
+    "$DistDir\presets",
+    "$DistDir\branding.json",
+    "$DistDir\LICENSE",
+    "$DistDir\README.md"
+)
+Compress-Archive -Path $zipItems -DestinationPath $ZipPath -Force
 $sizeMB = [math]::Round((Get-Item $ZipPath).Length / 1MB, 1)
 Write-Host "DONE! Portable package: $ZipPath ($sizeMB MB)" -ForegroundColor Green
