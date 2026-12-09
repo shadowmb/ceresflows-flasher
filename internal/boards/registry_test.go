@@ -5,14 +5,14 @@ import (
 	"testing"
 )
 
-func TestRegistryLoadsAll9Boards(t *testing.T) {
+func TestRegistryLoadsAll11Boards(t *testing.T) {
 	reg, err := NewRegistry(filepath.Join("..", "..", "boards"))
 	if err != nil {
 		t.Fatalf("NewRegistry failed: %v", err)
 	}
 	list := reg.List()
-	if len(list) != 9 {
-		t.Fatalf("expected 9 boards, got %d", len(list))
+	if len(list) != 11 {
+		t.Fatalf("expected 11 boards, got %d", len(list))
 	}
 	for _, b := range list {
 		if b.FQBN == "" || b.Core == "" {

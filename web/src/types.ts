@@ -148,6 +148,8 @@ export interface DriverInfo {
   vid_pids: string[];
   os: string;
   local_installer: string;
+  mirror_url?: string;
+  sha256?: string;
   download_url: string;
   notes_en: string;
   notes_bg: string;
@@ -242,6 +244,8 @@ export interface FlashEvent {
   flash_usage?: string;
   ram_usage?: string;
   fqbn?: string;
+  export_file?: string;
+  download_url?: string;
   used_fallback?: boolean;
   boot?: BootResult;
   mapped_error?: MappedError;

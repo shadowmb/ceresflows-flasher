@@ -7,6 +7,8 @@
       "vid_pids": ["1A86:7523", "1A86:7522"],
       "os": "windows",
       "local_installer": "CH341SER.EXE",
+      "mirror_url": "",
+      "sha256": "",
       "download_url": "https://www.wch-ic.com/downloads/CH341SER_EXE.html",
       "notes_en": "Required on Windows for FireBeetle 2 ESP32-E, Arduino Nano clones, and CH340-based ESP32/ESP8266 boards.",
       "notes_bg": "Необходим под Windows за FireBeetle 2 ESP32-E, Arduino Nano клонинги и CH340 ESP32/ESP8266 платки."
@@ -18,6 +20,8 @@
       "vid_pids": ["1A86:55D3", "1A86:55D4"],
       "os": "windows",
       "local_installer": "CH343SER.EXE",
+      "mirror_url": "",
+      "sha256": "",
       "download_url": "https://www.wch-ic.com/downloads/CH343SER_EXE.html",
       "notes_en": "Required on Windows for the UART USB-C port on newer ESP32-S3 N16R8 boards.",
       "notes_bg": "Необходим под Windows за UART USB-C порта на по-новите ESP32-S3 N16R8 платки."
@@ -29,6 +33,8 @@
       "vid_pids": ["10C4:EA60"],
       "os": "windows",
       "local_installer": "CP210xVCPInstaller_x64.exe",
+      "mirror_url": "",
+      "sha256": "",
       "download_url": "https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers",
       "notes_en": "Required on Windows for ESP32 WROOM-32, ESP8266 NodeMCU, and CP2102-based ESP32-S3 boards.",
       "notes_bg": "Необходим под Windows за ESP32 WROOM-32, ESP8266 NodeMCU и CP2102 ESP32-S3 платки."

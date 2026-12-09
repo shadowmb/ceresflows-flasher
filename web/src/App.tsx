@@ -26,6 +26,7 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
   const [showDrivers, setShowDrivers] = useState(false);
   const [showChangelog, setShowChangelog] = useState(false);
   const [changelogMd, setChangelogMd] = useState('');
+  const [updateInfo, setUpdateInfo] = useState<{ latest: string; release_url?: string } | null>(null);
   const [stopped, setStopped] = useState(false);
 
   const [flashBusy, setFlashBusy] = useState(false);
@@ -57,6 +58,12 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
   useEffect(() => {
     loadBoards().catch(() => {});
     refreshPackages();
+    api
+      .updateCheck()
+      .then((u) => {
+        if (u.has_update && u.latest) setUpdateInfo({ latest: u.latest, release_url: u.release_url });
+      })
+      .catch(() => {});
     // Restore live background operation state if user refreshed or reopened the tab
     api
       .getStatus()
@@ -163,6 +170,24 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
     }
   };
 
+  const handleStartExport = async (payload: {
+    code: string;
+    filename: string;
+    board_id: string;
+    port_vid_pid?: string;
+  }) => {
+    setFlashLogs([]);
+    setFlashResult(null);
+    setFlashStage('prepare');
+    setFlashBusy(true);
+    try {
+      await api.startCompileExport(payload);
+    } catch (e: unknown) {
+      setFlashBusy(false);
+      setFlashResult({ type: 'error', message: String(e) });
+    }
+  };
+
   const handleExit = async () => {
     try {
       await api.shutdown();
@@ -209,6 +234,16 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
                   >
                     v{bootstrap.branding.version}
                   </button>
+                )}
+                {updateInfo && (
+                  <a
+                    href={updateInfo.release_url || bootstrap?.branding.repo_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/30"
+                  >
+                    ↑ v{updateInfo.latest}
+                  </a>
                 )}
               </div>
               {subtitle && <p className="text-[11px] text-slate-400 hidden sm:block">{subtitle}</p>}
@@ -309,6 +344,7 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
             flashResult={flashResult}
             onStartFlash={handleStartFlash}
             onStartOTA={handleStartOTA}
+            onStartExport={handleStartExport}
           />
         ) : view === 'serial' ? (
           <SerialMonitorView

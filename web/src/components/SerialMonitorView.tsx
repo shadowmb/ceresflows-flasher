@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Terminal,
   Plug,
@@ -10,6 +10,8 @@ import {
   Check,
   AlertCircle,
   Zap,
+  Cpu,
+  Wifi,
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useI18n } from '../i18n';
@@ -41,6 +43,39 @@ export const SerialMonitorView: React.FC<Props> = ({ status, lines, onClearLines
   const [errMsg, setErrMsg] = useState('');
   const [copied, setCopied] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+
+  // Live parsed diagnostic snapshot from INFO / STATUS JSON responses
+  const liveDiag = useMemo(() => {
+    let model = '';
+    let firmware = '';
+    let ip = '';
+    let mac = '';
+    let mode = '';
+    let uptimeSec: number | null = null;
+    let capsCount = 0;
+    let hasOTA = false;
+
+    for (const l of lines) {
+      if (l.dir !== 'rx' || !l.text.trim().startsWith('{')) continue;
+      try {
+        const obj = JSON.parse(l.text.trim());
+        if (obj.model) model = String(obj.model);
+        if (obj.firmware || obj.ver) firmware = String(obj.firmware || obj.ver);
+        if (obj.ip) ip = String(obj.ip);
+        if (obj.mac) mac = String(obj.mac);
+        if (obj.mode) mode = String(obj.mode);
+        if (typeof obj.up === 'number') uptimeSec = obj.up;
+        if (Array.isArray(obj.capabilities)) capsCount = obj.capabilities.length;
+        if (Array.isArray(obj.features) && obj.features.some((f: string) => String(f).toUpperCase() === 'OTA')) {
+          hasOTA = true;
+        }
+      } catch {
+        // ignore non-JSON serial lines
+      }
+    }
+    if (!model && !ip && uptimeSec === null) return null;
+    return { model, firmware, ip, mac, mode, uptimeSec, capsCount, hasOTA };
+  }, [lines]);
 
   const loadPorts = async () => {
     try {
@@ -216,6 +251,40 @@ export const SerialMonitorView: React.FC<Props> = ({ status, lines, onClearLines
                 {lang === 'bg' ? p.label_bg : p.label_en}
               </button>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Live Controller Diagnostic Card (auto-parsed from INFO / STATUS) */}
+      {liveDiag && (
+        <div className="bg-emerald-500/10 border border-emerald-500/35 rounded-2xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div>
+            <span className="text-slate-400 block text-[10px] uppercase">Controller</span>
+            <span className="font-bold text-white flex items-center gap-1.5 mt-0.5">
+              <Cpu className="w-3.5 h-3.5 text-emerald-400" /> {liveDiag.model || '—'}
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-400 block text-[10px] uppercase">Firmware / Mode</span>
+            <span className="font-mono text-emerald-300 mt-0.5 block">
+              {liveDiag.firmware ? `v${liveDiag.firmware}` : '—'}
+              {liveDiag.mode ? ` · ${liveDiag.mode}` : ''}
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-400 block text-[10px] uppercase">WiFi IP / MAC</span>
+            <span className="font-mono text-sky-300 flex items-center gap-1 mt-0.5">
+              {liveDiag.ip && <Wifi className="w-3.5 h-3.5" />}
+              {liveDiag.ip || 'Serial'} {liveDiag.mac ? `(${liveDiag.mac})` : ''}
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-400 block text-[10px] uppercase">Uptime / Capabilities</span>
+            <span className="font-mono text-slate-200 mt-0.5 block">
+              {liveDiag.uptimeSec !== null ? `${liveDiag.uptimeSec}s` : '—'}
+              {liveDiag.capsCount > 0 ? ` · ${liveDiag.capsCount} cmds` : ''}
+              {liveDiag.hasOTA ? ' · OTA' : ''}
+            </span>
           </div>
         </div>
       )}

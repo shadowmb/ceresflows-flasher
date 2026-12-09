@@ -2,6 +2,14 @@
 
 All notable changes to **CeresFlows Firmware Flasher** are documented in this file.
 
+## [1.3.0] - 10-12-2026
+### Added
+- **11 / 11 CeresFlows controllers:** Added `lilygo_t_relay_4` and `norvi_iiot_ae04_v` (with auto-installed Adafruit libraries) to `boards/`.
+- **Compile & Save `.bin` / `.hex`:** Compile sketches without a connected controller and download the binary directly for OTA distribution or archiving.
+- **Silent GitHub Release Update Check:** Displays a subtle update badge next to the version when a newer GitHub release is available (no errors when offline).
+- **Serial Monitor Live Diagnostic Card:** Automatically parses CeresFlows `INFO` and `STATUS` JSON replies into a clean visual summary (Model, Firmware, WiFi IP, MAC, Mode, Uptime, OTA, Capabilities).
+- **Driver Mirror Support (`mirror_url` + `sha256`):** `drivers/drivers.json` now supports 1-click download, SHA-256 verification, and launch from a CeresFlows mirror alongside official manufacturer links.
+
 ## [1.2.0] - 10-12-2026
 ### Added
 - **Table & Cards view toggle** in Boards & Dossiers (persisted in browser).

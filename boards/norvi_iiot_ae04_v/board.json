@@ -1,0 +1,146 @@
+{
+  "id": "norvi_iiot_ae04_v",
+  "name": "NORVI IIOT-AE04-V (Industrial ESP32)",
+  "family": "ESP32",
+  "chip": "ESP32-WROOM-32 (Industrial DIN-Rail)",
+  "architecture": "xtensa-esp32",
+  "core": "esp32:esp32",
+  "core_version": "3.3.13",
+  "fqbn": "esp32:esp32:esp32:PartitionScheme=min_spiffs",
+  "fallback_fqbns": [],
+  "usb_cdc_vid_pids": [],
+  "erase_flash_opt": "EraseFlash=all",
+  "build_properties": [],
+  "libraries": [
+    "ArduinoJson@6.21.5",
+    "PubSubClient@2.8.0",
+    "Adafruit ADS1X15",
+    "Adafruit GFX Library",
+    "Adafruit SSD1306"
+  ],
+  "default_baud": 115200,
+  "supports_ota": true,
+  "vid_pids": [
+    "10C4:EA60",
+    "1A86:7523"
+  ],
+  "detect_patterns": [
+    "NORVI IIOT-AE04-V",
+    "norvi_iiot_ae04_v"
+  ],
+  "specs": {
+    "flash_kb": 4096,
+    "ram_kb": 520,
+    "psram_kb": 0,
+    "clock_mhz": 240,
+    "logic_voltage": "3.3V",
+    "adc_bits": 16,
+    "buses": [
+      "wifi",
+      "serial",
+      "i2c",
+      "spi",
+      "uart",
+      "modbus"
+    ]
+  },
+  "tags": [
+    "3.3v",
+    "24v",
+    "wifi",
+    "esp32",
+    "industrial",
+    "din-rail",
+    "oled",
+    "0-10v",
+    "rs485",
+    "ota"
+  ],
+  "notes_en": "Industrial 24V DIN-rail ESP32 controller with 0-10V analog inputs (ADS1115), OLED display, and RS485. Required Adafruit libraries install automatically.",
+  "notes_bg": "Индустриален 24V DIN-шина ESP32 контролер с 0-10V аналогови входове (ADS1115), OLED дисплей и RS485. Нужните Adafruit библиотеки се инсталират автоматично.",
+  "pin_counts": {
+    "digital": 6,
+    "analog": 6,
+    "pwm": 0,
+    "i2c": 1,
+    "spi": 1,
+    "uart": 2
+  },
+  "electrical_specs": {
+    "logic_voltage": "3.3V",
+    "input_voltage": "24V DC",
+    "max_current_per_pin": "100mA (transistor outputs)",
+    "analog_resolution": "16-bit (ADS1115)",
+    "adc_max": 32767,
+    "adc_range": "0-10V (external ADS1115)"
+  },
+  "constraints": [
+    "Industrial controller. Supply voltage: 24V DC (recommended 1A PSU).",
+    "Operating temperature: -10°C to +85°C. IP20 rated.",
+    "Analog inputs use EXTERNAL ADS1115 ADC (I2C), NOT the ESP32 internal ADC. analogRead() will NOT work for the 0-10V inputs.",
+    "I2C bus uses GPIO16 (SDA) and GPIO17 (SCL) — NOT the default ESP32 pins (21/22). Wire.begin(16, 17) is mandatory.",
+    "Digital inputs have INVERTED logic: ON = GPIO LOW, OFF = GPIO HIGH.",
+    "Digital Inputs 0, 1, 2 (GPIO39, 34, 35) are INPUT ONLY — cannot be used as outputs.",
+    "Transistor outputs (GPIO26, GPIO27) are OPEN COLLECTOR type, max 100mA sink, max 40V DC.",
+    "RS-485 uses Serial1 with Flow Control on GPIO4. Pin MUST be set HIGH before transmit, LOW before receive.",
+    "GPIO32 is shared between analog buttons and user functions — do not assign as general I/O.",
+    "Expansion port on GPIO25 — reserved for NORVI expansion modules."
+  ],
+  "profile": "B",
+  "commands": [
+    {
+      "id": "PING",
+      "name": "Ping",
+      "category": "system"
+    },
+    {
+      "id": "INFO",
+      "name": "Info",
+      "category": "system"
+    },
+    {
+      "id": "STATUS",
+      "name": "System Status",
+      "category": "system"
+    },
+    {
+      "id": "RESET",
+      "name": "Hardware Reset",
+      "category": "system"
+    },
+    {
+      "id": "ANALOG",
+      "name": "Analog Read (incl. ADS1115)",
+      "category": "sensors"
+    },
+    {
+      "id": "DIGITAL_READ",
+      "name": "Digital Read (Industrial)",
+      "category": "sensors"
+    },
+    {
+      "id": "DIGITAL_WRITE",
+      "name": "Transistor Output / Relay Set",
+      "category": "actuators"
+    },
+    {
+      "id": "I2C_TRANSFER",
+      "name": "I2C Protocol",
+      "category": "protocols"
+    },
+    {
+      "id": "UART_TRANSFER",
+      "name": "UART / Serial Bridge",
+      "category": "protocols"
+    },
+    {
+      "id": "MODBUS_RTU",
+      "name": "Modbus RTU (Industrial)",
+      "category": "protocols"
+    }
+  ],
+  "features": [
+    "OLED Status Display",
+    "OTA Update Support"
+  ]
+}

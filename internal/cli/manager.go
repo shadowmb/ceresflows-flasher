@@ -110,6 +110,8 @@ type FlashEvent struct {
 	FlashUsage    string                `json:"flash_usage,omitempty"`
 	RAMUsage      string                `json:"ram_usage,omitempty"`
 	FQBN          string                `json:"fqbn,omitempty"`
+	ExportFile    string                `json:"export_file,omitempty"`
+	DownloadURL   string                `json:"download_url,omitempty"`
 	UsedFallback  bool                  `json:"used_fallback,omitempty"`
 	Boot          *cfserial.BootResult  `json:"boot,omitempty"`
 	MappedError   *errormap.MappedError `json:"mapped_error,omitempty"`
@@ -1053,6 +1055,125 @@ func (m *Manager) CompileAndOTA(parent context.Context, req OTARequest, board bo
 		FQBN:        fqbn,
 		FlashUsage:  flashUsage,
 		RAMUsage:    ramUsage,
+		DurationSec: round1(time.Since(start).Seconds()),
+	})
+	return nil
+}
+
+// CompileExportBin compiles the sketch without uploading and saves the output .bin/.hex in arduino-data/exports/.
+func (m *Manager) CompileExportBin(parent context.Context, req FlashRequest, board boards.Board, emit func(FlashEvent)) error {
+	ok, _ := m.CLIAvailable()
+	if !ok {
+		err := fmt.Errorf("arduino-cli binary not found in bin/")
+		emit(FlashEvent{Type: "error", Message: err.Error()})
+		return err
+	}
+	ctx, done, err := m.beginOp(parent, "flash")
+	if err != nil {
+		emit(FlashEvent{Type: "error", Message: err.Error()})
+		return err
+	}
+	defer done()
+
+	origEmit := emit
+	emit = func(ev FlashEvent) {
+		m.recordAndEmit(ev, origEmit)
+	}
+
+	start := time.Now()
+	emit(FlashEvent{Type: "stage", Stage: "prepare", Message: "Preparing sketch for binary export..."})
+
+	sketchName := "cf_export_" + board.ID
+	sketchDir := filepath.Join(m.workDir, sketchName)
+	outDir := filepath.Join(m.workDir, sketchName+"_out")
+	exportsDir := filepath.Join(m.dataDir, "exports")
+	_ = os.RemoveAll(outDir)
+	for _, d := range []string{sketchDir, outDir, exportsDir} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			emit(FlashEvent{Type: "error", Message: err.Error()})
+			return err
+		}
+	}
+	if err := os.WriteFile(filepath.Join(sketchDir, sketchName+".ino"), []byte(req.Code), 0o644); err != nil {
+		emit(FlashEvent{Type: "error", Message: err.Error()})
+		return err
+	}
+
+	fqbn := boards.BuildFQBN(board, req.PortVidPid, false)
+	emit(FlashEvent{Type: "log", Message: "Target FQBN (Export): " + fqbn})
+
+	emit(FlashEvent{Type: "stage", Stage: "compile", Message: "Compiling binary..."})
+	compileArgs := []string{"compile", "--fqbn", fqbn, "--output-dir", outDir}
+	for _, prop := range board.BuildProperties {
+		if strings.TrimSpace(prop) != "" {
+			compileArgs = append(compileArgs, "--build-property", prop)
+		}
+	}
+	if m.hasLocalLibFolders() {
+		compileArgs = append(compileArgs, "--libraries", m.localLibs)
+	}
+	compileArgs = append(compileArgs, sketchDir)
+
+	compileOut, err := m.runStreaming(ctx, m.baseArgs(compileArgs...), func(line string) {
+		emit(FlashEvent{Type: "log", Message: line})
+	})
+	if err != nil {
+		mapped := errormap.Map(compileOut)
+		var suggested []SearchLibraryResult
+		if mapped != nil && mapped.MissingHeader != "" {
+			suggested = m.SearchLibraries(ctx, mapped.MissingHeader)
+		}
+		emit(FlashEvent{
+			Type:          "error",
+			Stage:         "compile",
+			Message:       "Compilation failed",
+			MappedError:   mapped,
+			SuggestedLibs: suggested,
+			DurationSec:   round1(time.Since(start).Seconds()),
+		})
+		return err
+	}
+
+	// Pick .ino.bin (ESP32/ESP8266/R4) or .ino.hex (AVR)
+	var srcPath, ext string
+	for _, cand := range []struct{ file, ext string }{
+		{sketchName + ".ino.bin", ".bin"},
+		{sketchName + ".ino.hex", ".hex"},
+	} {
+		p := filepath.Join(outDir, cand.file)
+		if info, serr := os.Stat(p); serr == nil && !info.IsDir() {
+			srcPath = p
+			ext = cand.ext
+			break
+		}
+	}
+	if srcPath == "" {
+		err := fmt.Errorf("compiled binary (.bin/.hex) not found")
+		emit(FlashEvent{Type: "error", Stage: "compile", Message: err.Error()})
+		return err
+	}
+
+	exportName := fmt.Sprintf("%s_%s%s", board.ID, time.Now().Format("20060102_150405"), ext)
+	dstPath := filepath.Join(exportsDir, exportName)
+	data, err := os.ReadFile(srcPath)
+	if err != nil {
+		emit(FlashEvent{Type: "error", Message: err.Error()})
+		return err
+	}
+	if err := os.WriteFile(dstPath, data, 0o644); err != nil {
+		emit(FlashEvent{Type: "error", Message: err.Error()})
+		return err
+	}
+
+	emit(FlashEvent{
+		Type:        "done",
+		Stage:       "done",
+		Message:     "Compiled binary ready: " + exportName,
+		FQBN:        fqbn,
+		ExportFile:  exportName,
+		DownloadURL: "/api/exports/" + exportName,
+		FlashUsage:  reFlashUsage.FindString(compileOut),
+		RAMUsage:    reRAMUsage.FindString(compileOut),
 		DurationSec: round1(time.Since(start).Seconds()),
 	})
 	return nil

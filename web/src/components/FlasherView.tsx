@@ -60,6 +60,12 @@ interface Props {
     target_ip: string;
     udp_port: number;
   }) => void;
+  onStartExport: (payload: {
+    code: string;
+    filename: string;
+    board_id: string;
+    port_vid_pid?: string;
+  }) => void;
 }
 
 const STAGES = ['prepare', 'compile', 'upload', 'verify'] as const;
@@ -83,6 +89,7 @@ export const FlasherView: React.FC<Props> = ({
   flashResult,
   onStartFlash,
   onStartOTA,
+  onStartExport,
 }) => {
   const { lang, t } = useI18n();
   const [code, setCode] = useState('');
@@ -237,13 +244,12 @@ export const FlasherView: React.FC<Props> = ({
     setShowPasteBox(true);
   };
 
+  const canExport =
+    Boolean(code.trim()) && Boolean(selectedBoard) && Boolean(coreStatus?.installed) && !flashBusy && !pkgBusy;
+
   const canFlash =
-    Boolean(code.trim()) &&
-    Boolean(selectedBoard) &&
-    Boolean(coreStatus?.installed) &&
-    (uploadMode === 'usb' ? Boolean(selectedPort) : Boolean(otaIP.trim()) && Boolean(selectedBoard?.supports_ota)) &&
-    !flashBusy &&
-    !pkgBusy;
+    canExport &&
+    (uploadMode === 'usb' ? Boolean(selectedPort) : Boolean(otaIP.trim()) && Boolean(selectedBoard?.supports_ota));
 
   const currentStageIdx = STAGES.indexOf(flashStage as (typeof STAGES)[number]);
 
@@ -764,6 +770,23 @@ export const FlasherView: React.FC<Props> = ({
             )}
             {flashBusy ? t('step3.flashing_btn') : uploadMode === 'ota' ? t('ota.flash_ota_btn') : t('step3.flash_btn')}
           </button>
+          {!flashBusy && (
+            <button
+              disabled={!canExport}
+              onClick={() =>
+                selectedBoard &&
+                onStartExport({
+                  code,
+                  filename: filename || `${selectedBoard.id}.ino`,
+                  board_id: selectedBoard.id,
+                  port_vid_pid: selectedPortObj?.vid_pid || '',
+                })
+              }
+              className="px-4 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-100 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed shrink-0"
+            >
+              <Download className="w-4 h-4 text-emerald-400" /> {t('step3.export_bin_btn')}
+            </button>
+          )}
           {flashBusy && (
             <button
               onClick={onCancelOp}
@@ -817,6 +840,15 @@ export const FlasherView: React.FC<Props> = ({
                 {flashResult.flash_usage && <div>{flashResult.flash_usage}</div>}
                 {flashResult.ram_usage && <div>{flashResult.ram_usage}</div>}
               </div>
+            )}
+            {flashResult.download_url && flashResult.export_file && (
+              <a
+                href={flashResult.download_url}
+                download={flashResult.export_file}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+              >
+                <Download className="w-4 h-4" /> {t('step3.download_bin_btn', { file: flashResult.export_file })}
+              </a>
             )}
             {flashResult.boot?.verified && (
               <div className="bg-slate-950/70 border border-emerald-500/25 rounded-lg p-3 text-xs space-y-1">

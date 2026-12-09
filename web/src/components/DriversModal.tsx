@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Download, Play, FolderOpen, Terminal, Copy, Check } from 'lucide-react';
+import { X, Download, Play, FolderOpen, Terminal, Copy, Check, Loader2 } from 'lucide-react';
 import { api } from '../services/api';
 import { useI18n } from '../i18n';
 import type { DriversPayload } from '../types';
@@ -13,13 +13,30 @@ export const DriversModal: React.FC<Props> = ({ open, onClose }) => {
   const { lang, t } = useI18n();
   const [data, setData] = useState<DriversPayload | null>(null);
   const [copied, setCopied] = useState(false);
+  const [downloadingId, setDownloadingId] = useState('');
+  const [dlError, setDlError] = useState('');
+
+  const reload = () => api.getDrivers().then(setData).catch(() => {});
 
   useEffect(() => {
     if (!open) return;
-    api.getDrivers().then(setData).catch(() => {});
+    reload();
   }, [open]);
 
   if (!open) return null;
+
+  const handleMirrorDownload = async (id: string, mirrorUrl: string, filename: string, sha256: string) => {
+    setDownloadingId(id);
+    setDlError('');
+    try {
+      await api.downloadDriver(mirrorUrl, filename, sha256, true);
+      reload();
+    } catch (e: unknown) {
+      setDlError(String(e));
+    } finally {
+      setDownloadingId('');
+    }
+  };
 
   const copyLinux = () => {
     if (!data?.linux_help?.command) return;
@@ -63,7 +80,7 @@ export const DriversModal: React.FC<Props> = ({ open, onClose }) => {
                   </span>
                 </div>
               </div>
-              <div className="flex shrink-0 gap-2">
+              <div className="flex shrink-0 flex-wrap gap-2">
                 {drv.local_available ? (
                   <button
                     onClick={() => api.launchDriver(drv.local_installer)}
@@ -72,18 +89,37 @@ export const DriversModal: React.FC<Props> = ({ open, onClose }) => {
                     <Play className="w-3.5 h-3.5" /> {t('drivers.install_local')}
                   </button>
                 ) : (
-                  <a
-                    href={drv.download_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold flex items-center gap-1.5"
-                  >
-                    <Download className="w-3.5 h-3.5" /> {t('drivers.download_official')}
-                  </a>
+                  <>
+                    {drv.mirror_url && (
+                      <button
+                        disabled={downloadingId === drv.id}
+                        onClick={() =>
+                          handleMirrorDownload(drv.id, drv.mirror_url!, drv.local_installer, drv.sha256 || '')
+                        }
+                        className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        {downloadingId === drv.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Download className="w-3.5 h-3.5" />
+                        )}
+                        {t('drivers.download_mirror')}
+                      </button>
+                    )}
+                    <a
+                      href={drv.download_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <Download className="w-3.5 h-3.5" /> {t('drivers.download_official')}
+                    </a>
+                  </>
                 )}
               </div>
             </div>
           ))}
+          {dlError && <p className="text-xs text-rose-400">{dlError}</p>}
         </div>
 
         {data?.linux_help && (

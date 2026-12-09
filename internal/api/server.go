@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"io/fs"
@@ -12,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/gorilla/websocket"
 	"github.com/shadowmb/ceresflows-flasher/internal/boards"
@@ -57,6 +60,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/ws", s.handleWS)
 	mux.HandleFunc("/api/bootstrap", s.handleBootstrap)
 	mux.HandleFunc("/api/changelog", s.handleChangelog)
+	mux.HandleFunc("/api/update-check", s.handleUpdateCheck)
 	mux.HandleFunc("/api/status", s.handleStatus)
 	mux.HandleFunc("/api/locales", s.handleListLocales)
 	mux.HandleFunc("/api/locales/", s.handleGetLocale)
@@ -68,6 +72,8 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("/api/ports", s.handlePorts)
 	mux.HandleFunc("/api/flash", s.handleFlash)
+	mux.HandleFunc("/api/compile-export", s.handleCompileExport)
+	mux.HandleFunc("/api/exports/", s.handleDownloadExport)
 	mux.HandleFunc("/api/flash/cancel", s.handleCancel)
 
 	// Phase 2: Serial Monitor & Presets + LAN OTA
@@ -94,6 +100,7 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("/api/drivers", s.handleDrivers)
 	mux.HandleFunc("/api/drivers/launch", s.handleDriverLaunch)
+	mux.HandleFunc("/api/drivers/download", s.handleDriverDownload)
 	mux.HandleFunc("/api/drivers/open-folder", s.handleOpenDriversFolder)
 
 	mux.HandleFunc("/api/shutdown", s.handleShutdown)
@@ -197,6 +204,125 @@ func (s *Server) handleChangelog(w http.ResponseWriter, r *http.Request) {
 		"markdown": string(raw),
 		"version":  latestChangelogVersion(filepath.Join(s.rootDir, "CHANGELOG.md")),
 	})
+}
+
+func (s *Server) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
+	current := latestChangelogVersion(filepath.Join(s.rootDir, "CHANGELOG.md"))
+	client := &http.Client{Timeout: 3 * time.Second}
+	req, _ := http.NewRequestWithContext(r.Context(), http.MethodGet, "https://api.github.com/repos/shadowmb/ceresflows-flasher/releases/latest", nil)
+	req.Header.Set("User-Agent", "ceresflows-flasher")
+	resp, err := client.Do(req)
+	if err != nil || resp.StatusCode != http.StatusOK {
+		writeOK(w, map[string]any{"current": current, "latest": current, "has_update": false})
+		return
+	}
+	defer resp.Body.Close()
+	var rel struct {
+		TagName string `json:"tag_name"`
+		HTMLURL string `json:"html_url"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&rel); err != nil || rel.TagName == "" {
+		writeOK(w, map[string]any{"current": current, "latest": current, "has_update": false})
+		return
+	}
+	latest := strings.TrimPrefix(rel.TagName, "v")
+	hasUpdate := current != "" && latest != "" && latest != current
+	writeOK(w, map[string]any{
+		"current":     current,
+		"latest":      latest,
+		"has_update":  hasUpdate,
+		"release_url": rel.HTMLURL,
+	})
+}
+
+func (s *Server) handleCompileExport(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "POST required")
+		return
+	}
+	var req cli.FlashRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON")
+		return
+	}
+	if strings.TrimSpace(req.Code) == "" || req.BoardID == "" {
+		writeErr(w, http.StatusBadRequest, "code and board_id are required")
+		return
+	}
+	board, ok := s.registry.Get(req.BoardID)
+	if !ok {
+		writeErr(w, http.StatusNotFound, "board not found: "+req.BoardID)
+		return
+	}
+	go func() {
+		_ = s.cliMgr.CompileExportBin(context.Background(), req, board, s.broadcast)
+	}()
+	writeOK(w, map[string]bool{"started": true})
+}
+
+func (s *Server) handleDownloadExport(w http.ResponseWriter, r *http.Request) {
+	name := filepath.Base(strings.TrimPrefix(r.URL.Path, "/api/exports/"))
+	fullPath := filepath.Join(s.rootDir, "arduino-data", "exports", name)
+	if info, err := os.Stat(fullPath); err != nil || info.IsDir() {
+		writeErr(w, http.StatusNotFound, "export file not found")
+		return
+	}
+	w.Header().Set("Content-Disposition", "attachment; filename=\""+name+"\"")
+	http.ServeFile(w, r, fullPath)
+}
+
+func (s *Server) handleDriverDownload(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "POST required")
+		return
+	}
+	var req struct {
+		MirrorURL string `json:"mirror_url"`
+		Filename  string `json:"filename"`
+		SHA256    string `json:"sha256"`
+		Launch    bool   `json:"launch"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.MirrorURL == "" || req.Filename == "" {
+		writeErr(w, http.StatusBadRequest, "mirror_url and filename required")
+		return
+	}
+	safeName := filepath.Base(req.Filename)
+	dstDir := filepath.Join(s.rootDir, "drivers")
+	_ = os.MkdirAll(dstDir, 0o755)
+	dstPath := filepath.Join(dstDir, safeName)
+
+	client := &http.Client{Timeout: 90 * time.Second}
+	resp, err := client.Get(req.MirrorURL)
+	if err != nil {
+		writeErr(w, http.StatusBadGateway, "download failed: "+err.Error())
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		writeErr(w, http.StatusBadGateway, "mirror returned HTTP "+resp.Status)
+		return
+	}
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if req.SHA256 != "" {
+		sum := sha256.Sum256(data)
+		got := hex.EncodeToString(sum[:])
+		if !strings.EqualFold(got, strings.TrimSpace(req.SHA256)) {
+			writeErr(w, http.StatusBadRequest, "SHA-256 mismatch! Download aborted for safety.")
+			return
+		}
+	}
+	if err := os.WriteFile(dstPath, data, 0o644); err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if req.Launch && runtime.GOOS == "windows" {
+		_ = exec.Command("cmd", "/c", "start", "", dstPath).Start()
+	}
+	writeOK(w, map[string]any{"downloaded": true, "filename": safeName})
 }
 
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
@@ -496,6 +622,8 @@ func (s *Server) handleDrivers(w http.ResponseWriter, r *http.Request) {
 			VidPids        []string `json:"vid_pids"`
 			OS             string   `json:"os"`
 			LocalInstaller string   `json:"local_installer"`
+			MirrorURL      string   `json:"mirror_url,omitempty"`
+			SHA256         string   `json:"sha256,omitempty"`
 			DownloadURL    string   `json:"download_url"`
 			NotesEN        string   `json:"notes_en"`
 			NotesBG        string   `json:"notes_bg"`

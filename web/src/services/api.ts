@@ -28,6 +28,8 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 export const api = {
   bootstrap: () => request<BootstrapInfo>('/api/bootstrap'),
   getChangelog: () => request<{ markdown: string; version: string }>('/api/changelog'),
+  updateCheck: () =>
+    request<{ current: string; latest: string; has_update: boolean; release_url?: string }>('/api/update-check'),
   getStatus: () => request<OperationStatus>('/api/status'),
   listLocales: () => request<LocaleMeta[]>('/api/locales'),
   getLocale: async (code: string): Promise<Record<string, unknown>> => {
@@ -56,6 +58,12 @@ export const api = {
     verify_boot: boolean;
   }) =>
     request<{ started: boolean }>('/api/flash', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  startCompileExport: (payload: { code: string; filename: string; board_id: string; port_vid_pid?: string }) =>
+    request<{ started: boolean }>('/api/compile-export', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -105,6 +113,12 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ filename }),
+    }),
+  downloadDriver: (mirror_url: string, filename: string, sha256: string, launch: boolean) =>
+    request<{ downloaded: boolean; filename: string }>('/api/drivers/download', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mirror_url, filename, sha256, launch }),
     }),
   openDriversFolder: () => request<{ opened: boolean }>('/api/drivers/open-folder', { method: 'POST' }),
   getCommandPresets: () => request<CommandPreset[]>('/api/presets/commands'),
