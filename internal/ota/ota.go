@@ -97,15 +97,20 @@ func DiscoverLAN(ctx context.Context, udpPort int, timeout time.Duration) ([]Dis
 			Model    string   `json:"model"`
 			Ver      string   `json:"ver"`
 			Version  string   `json:"version"`
+			Firmware string   `json:"firmware"`
 			MAC      string   `json:"mac"`
 			Port     int      `json:"port"`
 			Commands []string `json:"commands"`
 			Caps     []string `json:"capabilities"`
+			Features []string `json:"features"`
 		}
 		if err := json.Unmarshal([]byte(raw), &doc); err != nil {
 			continue
 		}
-		ver := doc.Ver
+		ver := doc.Firmware
+		if ver == "" {
+			ver = doc.Ver
+		}
 		if ver == "" {
 			ver = doc.Version
 		}
@@ -118,14 +123,23 @@ func DiscoverLAN(ctx context.Context, udpPort int, timeout time.Duration) ([]Dis
 			cmds = doc.Caps
 		}
 		hasOTA := false
-		for _, c := range cmds {
-			if strings.EqualFold(c, "OTA_UPDATE") || strings.EqualFold(c, "OTA") {
+		for _, f := range doc.Features {
+			if strings.EqualFold(f, "OTA") || strings.EqualFold(f, "OTA_UPDATE") {
 				hasOTA = true
 				break
 			}
 		}
-		// If capabilities weren't listed in discovery, still allow ESP32/ESP8266 OTA attempt
-		if len(cmds) == 0 && (strings.Contains(strings.ToUpper(doc.Model), "ESP32") || strings.Contains(strings.ToUpper(doc.Model), "ESP8266")) {
+		if !hasOTA {
+			for _, c := range cmds {
+				if strings.EqualFold(c, "OTA_UPDATE") || strings.EqualFold(c, "OTA") {
+					hasOTA = true
+					break
+				}
+			}
+		}
+		// If neither features nor capabilities were listed, allow ESP32/ESP8266 OTA attempt
+		if !hasOTA && len(cmds) == 0 && len(doc.Features) == 0 &&
+			(strings.Contains(strings.ToUpper(doc.Model), "ESP32") || strings.Contains(strings.ToUpper(doc.Model), "ESP8266")) {
 			hasOTA = true
 		}
 

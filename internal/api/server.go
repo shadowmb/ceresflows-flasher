@@ -77,6 +77,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/serial/send", s.handleSerialSend)
 	mux.HandleFunc("/api/ota/discover", s.handleOTADiscover)
 	mux.HandleFunc("/api/ota/flash", s.handleOTAFlash)
+	mux.HandleFunc("/api/ota/firewall-status", s.handleOTAFirewallStatus)
 	mux.HandleFunc("/api/ota/allow-firewall", s.handleOTAAllowFirewall)
 
 	mux.HandleFunc("/api/packages", s.handlePackages)
@@ -662,6 +663,16 @@ func (s *Server) handleOTAFlash(w http.ResponseWriter, r *http.Request) {
 		_ = s.cliMgr.CompileAndOTA(context.Background(), req, board, s.broadcast)
 	}()
 	writeOK(w, map[string]bool{"started": true})
+}
+
+func (s *Server) handleOTAFirewallStatus(w http.ResponseWriter, r *http.Request) {
+	if runtime.GOOS != "windows" {
+		writeOK(w, map[string]any{"allowed": true, "os": runtime.GOOS})
+		return
+	}
+	cmd := exec.Command("netsh", "advfirewall", "firewall", "show", "rule", "name=CeresFlows Flasher OTA")
+	err := cmd.Run()
+	writeOK(w, map[string]any{"allowed": err == nil, "os": runtime.GOOS})
 }
 
 func (s *Server) handleOTAAllowFirewall(w http.ResponseWriter, r *http.Request) {

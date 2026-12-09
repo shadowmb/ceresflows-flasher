@@ -106,6 +106,7 @@ export const FlasherView: React.FC<Props> = ({
   const [otaPort, setOtaPort] = useState(8888);
   const [lanDevices, setLanDevices] = useState<DiscoveredController[]>([]);
   const [scanningLan, setScanningLan] = useState(false);
+  const [fwAllowed, setFwAllowed] = useState(false);
   const [fwBusy, setFwBusy] = useState(false);
   const [fwMsg, setFwMsg] = useState('');
   const [showLog, setShowLog] = useState(false);
@@ -123,11 +124,18 @@ export const FlasherView: React.FC<Props> = ({
     }
   }, [selectedBoard?.id]);
 
+  useEffect(() => {
+    if (uploadMode === 'ota') {
+      api.otaFirewallStatus().then((s) => setFwAllowed(Boolean(s.allowed))).catch(() => {});
+    }
+  }, [uploadMode]);
+
   const handleAllowFirewall = async () => {
     setFwBusy(true);
     setFwMsg('');
     try {
       await api.otaAllowFirewall();
+      setFwAllowed(true);
       setFwMsg(t('ota.firewall_ok'));
     } catch (e: unknown) {
       setFwMsg(String(e));
@@ -142,9 +150,10 @@ export const FlasherView: React.FC<Props> = ({
       const list = await api.otaDiscover();
       const arr = Array.isArray(list) ? list : [];
       setLanDevices(arr);
-      if (!otaIP && arr.length > 0) {
-        setOtaIP(arr[0].ip);
-        if (arr[0].port) setOtaPort(arr[0].port);
+      const firstOTA = arr.find((d) => d.supports_ota);
+      if (firstOTA) {
+        setOtaIP(firstOTA.ip);
+        if (firstOTA.port) setOtaPort(firstOTA.port);
       }
     } finally {
       setScanningLan(false);
@@ -608,14 +617,20 @@ export const FlasherView: React.FC<Props> = ({
                 )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <button
-                    disabled={fwBusy}
-                    onClick={handleAllowFirewall}
-                    className="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 font-semibold flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <ShieldCheck className="w-3.5 h-3.5" /> {t('ota.allow_firewall')}
-                  </button>
-                  {fwMsg && <span className="text-[11px] text-emerald-300">{fwMsg}</span>}
+                  {fwAllowed ? (
+                    <span className="text-xs text-emerald-400 font-medium flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4" /> {t('ota.firewall_ok')}
+                    </span>
+                  ) : (
+                    <button
+                      disabled={fwBusy}
+                      onClick={handleAllowFirewall}
+                      className="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 font-semibold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" /> {t('ota.allow_firewall')}
+                    </button>
+                  )}
+                  {!fwAllowed && fwMsg && <span className="text-[11px] text-rose-300">{fwMsg}</span>}
                 </div>
               </div>
             ) : ports.length === 0 ? (
