@@ -211,13 +211,29 @@ export interface SerialMonitorStatus {
   baud?: number;
 }
 
+export interface NetworkInterface {
+  name: string;
+  address: string;
+  broadcast: string;
+}
+
 export interface DiscoveredController {
   ip: string;
   port: number;
   model: string;
   version: string;
   mac?: string;
+  mode?: string;
   supports_ota: boolean;
+  commands?: string[];
+  features?: string[];
+  rtt_ms?: number;
+}
+
+export interface UDPCommandResult {
+  reply: string;
+  rtt_ms: number;
+  parsed?: Record<string, unknown>;
 }
 
 export interface FlashEvent {

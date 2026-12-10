@@ -17,7 +17,7 @@ Installing and configuring Arduino IDE, board manager URLs, exact core versions,
 
 ---
 
-## Key Features (`v1.3.2`)
+## Key Features (`v1.4.0`)
 
 ### 1. Zero-IDE Compile & Flash (USB + LAN WiFi OTA)
 - **3 ways to load code:** File picker, Drag & Drop `.ino` file, or Paste directly from clipboard.
@@ -27,23 +27,29 @@ Installing and configuring Arduino IDE, board manager URLs, exact core versions,
 - **Compile & Save `.bin` / `.hex`:** Compile firmware without a connected board and download the binary for OTA distribution or archiving.
 - **Erase Flash & Boot Verification:** Optional full flash wipe (`EraseFlash=all` / `wipe=all`) and 6-second post-flash Serial boot verification.
 
-### 2. Interactive Serial Monitor & Firmware Tester
+### 2. LAN Network Scanner & Controller Inspector
+- **Multi-Interface Discovery:** Scans UDP port ranges (`8888–8890`) across all or a specific local network interface, plus **Direct IP probing** when broadcast is blocked.
+- **Capability Diff:** Compares live firmware `capabilities` against `boards/<id>/board.json` to highlight compiled vs missing commands.
+- **Hardware Bus & Pin Diagnostics (Over WiFi UDP):** 1-click `I2C_SCAN` (Hex + Dec), `ONEWIRE_SCAN`, and quick `ANALOG` / `DIGITAL_READ` / `RELAY_SET` / `DIGITAL_WRITE` testing (with optional TTL) plus a live UDP JSON console with RTT latency (`ms`).
+- **1-Click WiFi OTA Bridge & Support Snapshot:** Jump directly to WiFi OTA flashing with IP/port/board pre-filled, open the matching Board Dossier, or copy a full JSON diagnostic snapshot.
+
+### 3. Interactive Serial Monitor & Firmware Tester
 - Live `TX`/`RX` console with configurable baud rate and optional **DTR Reset**.
 - **External Command Presets** (`presets/commands.json`) for 1-click JSON testing (`PING`, `INFO`, `STATUS`, `RESET`, `CLEAR_WIFI`, `ANALOG`).
 - **Live Diagnostic Card:** Automatically parses CeresFlows `INFO` and `STATUS` JSON responses into a structured summary (Model, Firmware, WiFi IP, MAC, Mode, Uptime, OTA, Capabilities).
 - Automatically releases the COM port whenever a USB flash begins.
 
-### 3. Boards & Dossiers Catalog (11 Controllers)
+### 4. Boards & Dossiers Catalog (11 Controllers)
 - Switchable **Cards** and **Table** views.
 - Multi-criteria filtering (MCU family, `3.3V`/`5V` logic voltage, `WiFi`/`Modbus`/`I2C`/`SPI`/`OTA` capabilities, minimum Flash) and sorting (Name, Flash, RAM, Clock, Command count).
 - Detailed **Board Dossier modal** per controller: photo, electrical specs, pin counts, hardware constraints, supported firmware commands, and localized Markdown notes.
 
-### 4. Package, Library & Driver Managers
+### 5. Package, Library & Driver Managers
 - **On-Demand Core Manager:** Live `%` + ETA progress, page-refresh state recovery, disk usage indicator, automatic cleanup of `downloads/packages`, and 1-click uninstall.
 - **Library Manager:** Fast index search, pinned auto-installed libraries (`libraries/libraries.json`), local `.zip` import, and 1-click missing `#include` detection.
 - **Hybrid USB Driver Helper (`drivers/drivers.json`):** 1-click download from a verified mirror with **SHA-256 verification** (CH340, CH343, CP210x), official manufacturer fallback links, local `drivers/` folder scanner, and Linux `dialout` setup guide.
 
-### 5. Built-in Contextual Help, Localization & Updates
+### 6. Built-in Contextual Help, Localization & Updates
 - **Contextual `(i)` Help Tips:** Clickable info popovers next to technical options, fully localized via `locales/*.json`.
 - **Dynamic i18n:** Ships with English (`en`, default) and Bulgarian (`bg`); add any language by dropping a JSON file into `locales/`.
 - **Version Badge, Changelog & Update Check:** Reads `CHANGELOG.md` live and silently checks GitHub Releases for newer versions (safe when offline).

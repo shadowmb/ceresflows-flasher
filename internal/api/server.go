@@ -87,6 +87,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/ota/firewall-status", s.handleOTAFirewallStatus)
 	mux.HandleFunc("/api/ota/allow-firewall", s.handleOTAAllowFirewall)
 
+	// LAN Network Scanner & UDP Inspector
+	mux.HandleFunc("/api/network/interfaces", s.handleNetworkInterfaces)
+	mux.HandleFunc("/api/network/scan", s.handleNetworkScan)
+	mux.HandleFunc("/api/network/command", s.handleNetworkCommand)
+
 	mux.HandleFunc("/api/packages", s.handlePackages)
 	mux.HandleFunc("/api/packages/core/install", s.handleCoreInstall)
 	mux.HandleFunc("/api/packages/core/uninstall", s.handleCoreUninstall)
@@ -871,6 +876,71 @@ func (s *Server) handleOTAAllowFirewall(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	writeOK(w, map[string]any{"ok": true, "program": exePath})
+}
+
+func (s *Server) handleNetworkInterfaces(w http.ResponseWriter, r *http.Request) {
+	writeOK(w, ota.ListNetworkInterfaces())
+}
+
+func (s *Server) handleNetworkScan(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "POST required")
+		return
+	}
+	var req struct {
+		StartPort     int    `json:"start_port"`
+		EndPort       int    `json:"end_port"`
+		BroadcastAddr string `json:"broadcast_addr"`
+		DirectIP      string `json:"direct_ip"`
+		TimeoutMs     int    `json:"timeout_ms"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON")
+		return
+	}
+	timeout := time.Duration(req.TimeoutMs) * time.Millisecond
+	if timeout <= 0 {
+		timeout = 2500 * time.Millisecond
+	}
+	list, err := ota.ScanLAN(r.Context(), ota.ScanOptions{
+		StartPort:     req.StartPort,
+		EndPort:       req.EndPort,
+		BroadcastAddr: req.BroadcastAddr,
+		DirectIP:      req.DirectIP,
+		Timeout:       timeout,
+	})
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeOK(w, list)
+}
+
+func (s *Server) handleNetworkCommand(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "POST required")
+		return
+	}
+	var req struct {
+		IP        string `json:"ip"`
+		Port      int    `json:"port"`
+		Payload   string `json:"payload"`
+		TimeoutMs int    `json:"timeout_ms"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.IP) == "" || strings.TrimSpace(req.Payload) == "" {
+		writeErr(w, http.StatusBadRequest, "ip and payload are required")
+		return
+	}
+	timeout := time.Duration(req.TimeoutMs) * time.Millisecond
+	if timeout <= 0 {
+		timeout = 3 * time.Second
+	}
+	res, err := ota.SendUDPCommand(r.Context(), req.IP, req.Port, req.Payload, timeout)
+	if err != nil {
+		writeErr(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeOK(w, res)
 }
 
 func (s *Server) handleShutdown(w http.ResponseWriter, r *http.Request) {

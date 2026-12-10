@@ -8,12 +8,14 @@ import type {
   FlashEvent,
   InstalledLibrary,
   LocaleMeta,
+  NetworkInterface,
   OperationStatus,
   PackagesPayload,
   SearchLibraryResult,
   SerialMonitorStatus,
   SerialPort,
   SketchAnalysis,
+  UDPCommandResult,
 } from '../types';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -137,6 +139,25 @@ export const api = {
       body: JSON.stringify({ line }),
     }),
   otaDiscover: () => request<DiscoveredController[]>('/api/ota/discover'),
+  networkInterfaces: () => request<NetworkInterface[]>('/api/network/interfaces'),
+  networkScan: (payload: {
+    start_port: number;
+    end_port: number;
+    broadcast_addr?: string;
+    direct_ip?: string;
+    timeout_ms?: number;
+  }) =>
+    request<DiscoveredController[]>('/api/network/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  networkCommand: (payload: { ip: string; port: number; payload: string; timeout_ms?: number }) =>
+    request<UDPCommandResult>('/api/network/command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
   otaFirewallStatus: () => request<{ allowed: boolean; os: string }>('/api/ota/firewall-status'),
   otaAllowFirewall: () => request<{ ok: boolean; program?: string }>('/api/ota/allow-firewall', { method: 'POST' }),
   startOTAFlash: (payload: {

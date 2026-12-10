@@ -2,6 +2,15 @@
 
 All notable changes to **CeresFlows Firmware Flasher** are documented in this file.
 
+## [1.4.0] - 10-12-2026
+### Added
+- **LAN Network Scanner & Controller Inspector Tab (`Network (LAN)`):**
+  - Multi-interface UDP discovery across a configurable port range (`8888–8890`) with local network interface/broadcast selector and Direct IP probing (`INFO`) for routed/VLAN setups.
+  - **Compiled vs Missing Capability Diff:** Compares each controller's live `INFO` capabilities against its hardware definition in `boards/<id>/board.json`.
+  - **Live Hardware Bus Scanners & Quick Pin/Relay Tester:** 1-click `I2C_SCAN` (Hex + Dec addresses), `ONEWIRE_SCAN` (ROM addresses), and quick `ANALOG` / `DIGITAL_READ` / `RELAY_SET` / `DIGITAL_WRITE` (with optional safety TTL) over WiFi UDP.
+  - **Live UDP Command Console:** Presets from `presets/commands.json` (auto-disabled when missing from firmware), custom JSON input, RTT latency (`ms`), and 1-click **Copy Diagnostic Snapshot**.
+  - **1-Click WiFi OTA Bridge:** Jump straight from any discovered LAN controller to the Flasher tab with board, IP, and UDP port pre-populated.
+
 ## [1.3.2] - 10-12-2026
 ### Added
 - **Contextual `(i)` Help Popovers:** Added a reusable `<InfoTip />` component across 10 key technical options (Upload Mode, Board Package, Windows Firewall OTA, Erase Flash, Serial Boot Verify, Export `.bin`/`.hex`, DTR Reset, Quick Test Commands, Build Cache, and Custom Libraries). All help descriptions live in `locales/*.json` (`"help"` section) so new languages automatically translate them.

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Cpu, Zap, Package, Wrench, Power, Globe, AlertTriangle, Terminal, X, History } from 'lucide-react';
+import { Cpu, Zap, Package, Wrench, Power, Globe, AlertTriangle, Terminal, X, History, Radar } from 'lucide-react';
 import { api, connectWS } from './services/api';
 import { I18nProvider, useI18n } from './i18n';
 import { FlasherView } from './components/FlasherView';
@@ -8,6 +8,7 @@ import { BoardDossierDrawer } from './components/BoardDossierDrawer';
 import { PackageManagerModal } from './components/PackageManagerModal';
 import { DriversModal } from './components/DriversModal';
 import { SerialMonitorView, type SerialLogEntry } from './components/SerialMonitorView';
+import { NetworkScannerView } from './components/NetworkScannerView';
 import type { Board, BootstrapInfo, FlashEvent, PackagesPayload, SerialMonitorStatus } from './types';
 
 function nowTS(): string {
@@ -17,9 +18,10 @@ function nowTS(): string {
 
 const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => {
   const { lang, locales, setLang, t } = useI18n();
-  const [view, setView] = useState<'flasher' | 'serial' | 'catalog'>('flasher');
+  const [view, setView] = useState<'flasher' | 'network' | 'serial' | 'catalog'>('flasher');
   const [boards, setBoards] = useState<Board[]>([]);
   const [selectedBoardId, setSelectedBoardId] = useState('');
+  const [otaPrefill, setOtaPrefill] = useState<{ ip: string; port: number; seq: number } | null>(null);
   const [dossierBoard, setDossierBoard] = useState<Board | null>(null);
   const [packages, setPackages] = useState<PackagesPayload | null>(null);
   const [showPackages, setShowPackages] = useState(false);
@@ -257,6 +259,14 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
               <Zap className="w-3.5 h-3.5" /> {t('nav.flasher')}
             </button>
             <button
+              onClick={() => setView('network')}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                view === 'network' ? 'bg-sky-600 text-white' : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              <Radar className="w-3.5 h-3.5" /> {t('nav.network')}
+            </button>
+            <button
               onClick={() => setView('serial')}
               className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                 view === 'serial' ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-800'
@@ -342,6 +352,17 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
             onStartFlash={handleStartFlash}
             onStartOTA={handleStartOTA}
             onStartExport={handleStartExport}
+            otaPrefill={otaPrefill}
+          />
+        ) : view === 'network' ? (
+          <NetworkScannerView
+            boards={boards}
+            onOpenDossier={setDossierBoard}
+            onFlashOTA={({ boardId, ip, port }) => {
+              if (boardId) setSelectedBoardId(boardId);
+              setOtaPrefill({ ip, port, seq: Date.now() });
+              setView('flasher');
+            }}
           />
         ) : view === 'serial' ? (
           <SerialMonitorView

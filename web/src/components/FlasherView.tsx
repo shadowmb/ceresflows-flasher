@@ -67,6 +67,7 @@ interface Props {
     board_id: string;
     port_vid_pid?: string;
   }) => void;
+  otaPrefill?: { ip: string; port: number; seq: number } | null;
 }
 
 const STAGES = ['prepare', 'compile', 'upload', 'verify'] as const;
@@ -91,6 +92,7 @@ export const FlasherView: React.FC<Props> = ({
   onStartFlash,
   onStartOTA,
   onStartExport,
+  otaPrefill,
 }) => {
   const { lang, t } = useI18n();
   const [code, setCode] = useState('');
@@ -125,6 +127,14 @@ export const FlasherView: React.FC<Props> = ({
   const selectedBoard = boards.find((b) => b.id === selectedBoardId) || null;
   const coreStatus: CoreStatus | undefined = packages?.cores.find((c) => c.id === selectedBoard?.core);
   const selectedPortObj = ports.find((p) => p.address === selectedPort);
+
+  useEffect(() => {
+    if (otaPrefill && otaPrefill.ip) {
+      setUploadMode('ota');
+      setOtaIP(otaPrefill.ip);
+      setOtaPort(otaPrefill.port || 8888);
+    }
+  }, [otaPrefill?.seq]);
 
   useEffect(() => {
     if (selectedBoard && !selectedBoard.supports_ota && uploadMode === 'ota') {

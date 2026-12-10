@@ -10,29 +10,203 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 )
 
-// DiscoveredController represents a CeresFlows WiFi controller found via UDP discovery.
+// NetworkInterface describes an active local IPv4 interface and its subnet broadcast address.
+type NetworkInterface struct {
+	Name      string `json:"name"`
+	Address   string `json:"address"`
+	Broadcast string `json:"broadcast"`
+}
+
+// ListNetworkInterfaces returns active non-loopback IPv4 interfaces with their subnet broadcast addresses.
+func ListNetworkInterfaces() []NetworkInterface {
+	out := []NetworkInterface{}
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return out
+	}
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, a := range addrs {
+			ipNet, ok := a.(*net.IPNet)
+			if !ok {
+				continue
+			}
+			ip4 := ipNet.IP.To4()
+			if ip4 == nil || len(ipNet.Mask) != 4 {
+				continue
+			}
+			bcast := make(net.IP, 4)
+			for i := 0; i < 4; i++ {
+				bcast[i] = ip4[i] | ^ipNet.Mask[i]
+			}
+			out = append(out, NetworkInterface{
+				Name:      iface.Name,
+				Address:   ip4.String(),
+				Broadcast: bcast.String(),
+			})
+		}
+	}
+	return out
+}
+
+// DiscoveredController represents a CeresFlows WiFi controller found via UDP discovery or direct INFO probe.
 type DiscoveredController struct {
 	IP          string   `json:"ip"`
 	Port        int      `json:"port"`
 	Model       string   `json:"model"`
 	Version     string   `json:"version"`
 	MAC         string   `json:"mac,omitempty"`
+	Mode        string   `json:"mode,omitempty"`
 	SupportsOTA bool     `json:"supports_ota"`
-	Commands    []string `json:"commands,omitempty"`
+	Commands    []string `json:"commands"`
+	Features    []string `json:"features"`
+	RTTMs       int64    `json:"rtt_ms"`
 }
 
-// DiscoverLAN broadcasts HYDROPONICS_DISCOVERY on UDP port (default 8888) and collects replies.
+// ScanOptions configures LAN UDP discovery or direct IP probing.
+type ScanOptions struct {
+	StartPort     int           `json:"start_port"`
+	EndPort       int           `json:"end_port"`
+	BroadcastAddr string        `json:"broadcast_addr"`
+	DirectIP      string        `json:"direct_ip"`
+	Timeout       time.Duration `json:"-"`
+}
+
+// UDPCommandResult holds the raw and parsed response from a single UDP JSON command.
+type UDPCommandResult struct {
+	Reply  string         `json:"reply"`
+	RTTMs  int64          `json:"rtt_ms"`
+	Parsed map[string]any `json:"parsed,omitempty"`
+}
+
+func parseControllerReply(raw string, ip string, defaultPort int, rttMs int64) (DiscoveredController, bool) {
+	raw = strings.TrimSpace(raw)
+	if !strings.HasPrefix(raw, "{") {
+		return DiscoveredController{}, false
+	}
+	var doc struct {
+		Model    string   `json:"model"`
+		Ver      string   `json:"ver"`
+		Version  string   `json:"version"`
+		Firmware string   `json:"firmware"`
+		MAC      string   `json:"mac"`
+		Mode     string   `json:"mode"`
+		Port     int      `json:"port"`
+		Commands []string `json:"commands"`
+		Caps     []string `json:"capabilities"`
+		Features []string `json:"features"`
+	}
+	if err := json.Unmarshal([]byte(raw), &doc); err != nil {
+		return DiscoveredController{}, false
+	}
+	if doc.Model == "" && doc.MAC == "" && len(doc.Caps) == 0 && len(doc.Commands) == 0 {
+		return DiscoveredController{}, false
+	}
+	ver := doc.Firmware
+	if ver == "" {
+		ver = doc.Ver
+	}
+	if ver == "" {
+		ver = doc.Version
+	}
+	port := doc.Port
+	if port == 0 {
+		port = defaultPort
+	}
+	cmds := doc.Commands
+	if len(cmds) == 0 {
+		cmds = doc.Caps
+	}
+	if cmds == nil {
+		cmds = []string{}
+	}
+	feats := doc.Features
+	if feats == nil {
+		feats = []string{}
+	}
+	hasOTA := false
+	for _, f := range feats {
+		if strings.EqualFold(f, "OTA") || strings.EqualFold(f, "OTA_UPDATE") {
+			hasOTA = true
+			break
+		}
+	}
+	if !hasOTA {
+		for _, c := range cmds {
+			if strings.EqualFold(c, "OTA_UPDATE") || strings.EqualFold(c, "OTA") {
+				hasOTA = true
+				break
+			}
+		}
+	}
+	if !hasOTA && len(cmds) == 0 && len(feats) == 0 &&
+		(strings.Contains(strings.ToUpper(doc.Model), "ESP32") || strings.Contains(strings.ToUpper(doc.Model), "ESP8266")) {
+		hasOTA = true
+	}
+	return DiscoveredController{
+		IP:          ip,
+		Port:        port,
+		Model:       doc.Model,
+		Version:     ver,
+		MAC:         doc.MAC,
+		Mode:        doc.Mode,
+		SupportsOTA: hasOTA,
+		Commands:    cmds,
+		Features:    feats,
+		RTTMs:       rttMs,
+	}, true
+}
+
+// DiscoverLAN broadcasts HYDROPONICS_DISCOVERY on a single UDP port (default 8888) and collects replies.
 func DiscoverLAN(ctx context.Context, udpPort int, timeout time.Duration) ([]DiscoveredController, error) {
 	if udpPort <= 0 {
 		udpPort = 8888
 	}
-	if timeout <= 0 {
-		timeout = 2500 * time.Millisecond
+	return ScanLAN(ctx, ScanOptions{
+		StartPort: udpPort,
+		EndPort:   udpPort,
+		Timeout:   timeout,
+	})
+}
+
+// ScanLAN discovers CeresFlows controllers across a UDP port range and broadcast targets, or probes a DirectIP via INFO.
+func ScanLAN(ctx context.Context, opts ScanOptions) ([]DiscoveredController, error) {
+	if opts.StartPort <= 0 {
+		opts.StartPort = 8888
+	}
+	if opts.EndPort < opts.StartPort {
+		opts.EndPort = opts.StartPort
+	}
+	if opts.EndPort-opts.StartPort > 32 {
+		opts.EndPort = opts.StartPort + 32
+	}
+	if opts.Timeout <= 0 {
+		opts.Timeout = 2500 * time.Millisecond
+	}
+
+	// Direct IP probe mode (bypasses broadcast blocks across VLANs/routers)
+	if ip := strings.TrimSpace(opts.DirectIP); ip != "" {
+		res, err := SendUDPCommand(ctx, ip, opts.StartPort, `{"id":2,"cmd":"INFO"}`, opts.Timeout)
+		if err != nil {
+			return []DiscoveredController{}, err
+		}
+		ctrl, ok := parseControllerReply(res.Reply, ip, opts.StartPort, res.RTTMs)
+		if !ok {
+			return []DiscoveredController{}, fmt.Errorf("device at %s:%d replied with unexpected format", ip, opts.StartPort)
+		}
+		return []DiscoveredController{ctrl}, nil
 	}
 
 	conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: 0})
@@ -41,125 +215,121 @@ func DiscoverLAN(ctx context.Context, udpPort int, timeout time.Duration) ([]Dis
 	}
 	defer conn.Close()
 
-	// Send broadcast to 255.255.255.255 and subnet broadcast addresses
-	targets := map[string]bool{"255.255.255.255": true}
-	if ifaces, err := net.Interfaces(); err == nil {
-		for _, iface := range ifaces {
-			if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
-				continue
-			}
-			addrs, err := iface.Addrs()
-			if err != nil {
-				continue
-			}
-			for _, a := range addrs {
-				ipNet, ok := a.(*net.IPNet)
-				if !ok {
-					continue
-				}
-				ip4 := ipNet.IP.To4()
-				if ip4 == nil || len(ipNet.Mask) != 4 {
-					continue
-				}
-				bcast := make(net.IP, 4)
-				for i := 0; i < 4; i++ {
-					bcast[i] = ip4[i] | ^ipNet.Mask[i]
-				}
-				targets[bcast.String()] = true
+	targets := map[string]bool{}
+	bcast := strings.TrimSpace(opts.BroadcastAddr)
+	if bcast != "" && bcast != "255.255.255.255" {
+		targets[bcast] = true
+	} else {
+		targets["255.255.255.255"] = true
+		for _, iface := range ListNetworkInterfaces() {
+			if iface.Broadcast != "" && iface.Broadcast != "0.0.0.0" {
+				targets[iface.Broadcast] = true
 			}
 		}
 	}
 
 	payload := []byte("HYDROPONICS_DISCOVERY")
+	start := time.Now()
 	for ipStr := range targets {
-		dst := &net.UDPAddr{IP: net.ParseIP(ipStr), Port: udpPort}
-		_, _ = conn.WriteToUDP(payload, dst)
+		parsedIP := net.ParseIP(ipStr)
+		if parsedIP == nil {
+			continue
+		}
+		for p := opts.StartPort; p <= opts.EndPort; p++ {
+			dst := &net.UDPAddr{IP: parsedIP, Port: p}
+			_, _ = conn.WriteToUDP(payload, dst)
+		}
 	}
 
 	found := map[string]DiscoveredController{}
-	deadline := time.Now().Add(timeout)
-	buf := make([]byte, 4096)
+	deadline := time.Now().Add(opts.Timeout)
+	buf := make([]byte, 8192)
 
 	for time.Now().Before(deadline) {
 		if ctx.Err() != nil {
 			break
 		}
-		_ = conn.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
+		_ = conn.SetReadDeadline(time.Now().Add(250 * time.Millisecond))
 		n, remote, err := conn.ReadFromUDP(buf)
 		if err != nil || n == 0 {
 			continue
 		}
-		raw := strings.TrimSpace(string(buf[:n]))
-		if !strings.HasPrefix(raw, "{") {
+		rtt := time.Since(start).Milliseconds()
+		if rtt < 1 {
+			rtt = 1
+		}
+		ctrl, ok := parseControllerReply(string(buf[:n]), remote.IP.String(), remote.Port, rtt)
+		if !ok {
 			continue
 		}
-		var doc struct {
-			Model    string   `json:"model"`
-			Ver      string   `json:"ver"`
-			Version  string   `json:"version"`
-			Firmware string   `json:"firmware"`
-			MAC      string   `json:"mac"`
-			Port     int      `json:"port"`
-			Commands []string `json:"commands"`
-			Caps     []string `json:"capabilities"`
-			Features []string `json:"features"`
-		}
-		if err := json.Unmarshal([]byte(raw), &doc); err != nil {
-			continue
-		}
-		ver := doc.Firmware
-		if ver == "" {
-			ver = doc.Ver
-		}
-		if ver == "" {
-			ver = doc.Version
-		}
-		port := doc.Port
-		if port == 0 {
-			port = udpPort
-		}
-		cmds := doc.Commands
-		if len(cmds) == 0 {
-			cmds = doc.Caps
-		}
-		hasOTA := false
-		for _, f := range doc.Features {
-			if strings.EqualFold(f, "OTA") || strings.EqualFold(f, "OTA_UPDATE") {
-				hasOTA = true
-				break
-			}
-		}
-		if !hasOTA {
-			for _, c := range cmds {
-				if strings.EqualFold(c, "OTA_UPDATE") || strings.EqualFold(c, "OTA") {
-					hasOTA = true
-					break
-				}
-			}
-		}
-		// If neither features nor capabilities were listed, allow ESP32/ESP8266 OTA attempt
-		if !hasOTA && len(cmds) == 0 && len(doc.Features) == 0 &&
-			(strings.Contains(strings.ToUpper(doc.Model), "ESP32") || strings.Contains(strings.ToUpper(doc.Model), "ESP8266")) {
-			hasOTA = true
-		}
-
-		ip := remote.IP.String()
-		found[ip] = DiscoveredController{
-			IP:          ip,
-			Port:        port,
-			Model:       doc.Model,
-			Version:     ver,
-			MAC:         doc.MAC,
-			SupportsOTA: hasOTA,
-			Commands:    cmds,
-		}
+		key := fmt.Sprintf("%s:%d", ctrl.IP, ctrl.Port)
+		found[key] = ctrl
 	}
 
 	list := make([]DiscoveredController, 0, len(found))
 	for _, c := range found {
 		list = append(list, c)
 	}
+	sort.Slice(list, func(i, j int) bool {
+		if list[i].IP != list[j].IP {
+			return list[i].IP < list[j].IP
+		}
+		return list[i].Port < list[j].Port
+	})
 	return list, nil
+}
+
+// SendUDPCommand sends a single command payload to ip:port over UDP and waits for the JSON reply.
+func SendUDPCommand(ctx context.Context, ip string, port int, payload string, timeout time.Duration) (UDPCommandResult, error) {
+	if strings.TrimSpace(ip) == "" {
+		return UDPCommandResult{}, fmt.Errorf("target IP is required")
+	}
+	if port <= 0 {
+		port = 8888
+	}
+	if timeout <= 0 {
+		timeout = 3 * time.Second
+	}
+	if strings.Contains(strings.ToUpper(payload), "I2C_SCAN") && timeout < 6*time.Second {
+		timeout = 6 * time.Second
+	}
+
+	conn, err := net.DialTimeout("udp4", net.JoinHostPort(strings.TrimSpace(ip), fmt.Sprintf("%d", port)), 2*time.Second)
+	if err != nil {
+		return UDPCommandResult{}, fmt.Errorf("UDP connect failed: %w", err)
+	}
+	defer conn.Close()
+
+	if dl, ok := ctx.Deadline(); ok && time.Until(dl) < timeout {
+		_ = conn.SetDeadline(dl)
+	} else {
+		_ = conn.SetDeadline(time.Now().Add(timeout))
+	}
+
+	start := time.Now()
+	if _, err := conn.Write([]byte(strings.TrimSpace(payload))); err != nil {
+		return UDPCommandResult{}, fmt.Errorf("UDP send failed: %w", err)
+	}
+
+	buf := make([]byte, 8192)
+	n, err := conn.Read(buf)
+	if err != nil {
+		return UDPCommandResult{}, fmt.Errorf("no UDP response from %s:%d (timeout %v)", ip, port, timeout)
+	}
+	rtt := time.Since(start).Milliseconds()
+	if rtt < 1 {
+		rtt = 1
+	}
+	reply := strings.TrimSpace(string(buf[:n]))
+	var parsed map[string]any
+	if strings.HasPrefix(reply, "{") {
+		_ = json.Unmarshal([]byte(reply), &parsed)
+	}
+	return UDPCommandResult{
+		Reply:  reply,
+		RTTMs:  rtt,
+		Parsed: parsed,
+	}, nil
 }
 
 // LocalIPForTarget determines which local IPv4 address routes to targetIP.
