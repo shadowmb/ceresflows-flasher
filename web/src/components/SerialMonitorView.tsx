@@ -65,7 +65,7 @@ export const SerialMonitorView: React.FC<Props> = ({ status, lines, onClearLines
         if (obj.ip) ip = String(obj.ip);
         if (obj.mac) mac = String(obj.mac);
         if (obj.mode) mode = String(obj.mode);
-        if (typeof obj.up === 'number') uptimeSec = obj.up;
+        if (typeof obj.up === 'number') uptimeSec = Math.floor(obj.up / 1000);
         if (Array.isArray(obj.capabilities)) capsCount = obj.capabilities.length;
         if (Array.isArray(obj.features) && obj.features.some((f: string) => String(f).toUpperCase() === 'OTA')) {
           hasOTA = true;

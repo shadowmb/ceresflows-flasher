@@ -2,6 +2,16 @@
 
 All notable changes to **CeresFlows Firmware Flasher** are documented in this file.
 
+## [1.4.1] - 10-12-2026
+### Added
+- **Modbus RTU Bus Scanner (`MODBUS_SCAN`):** Added RS485/UART Modbus scanner (RX/TX pins, baud rate, Slave ID range `1–247`, `FC03`/`FC04` probe) to the LAN Controller Inspector with automatic extended UDP timeout.
+
+### Fixed
+- **Controller Uptime Formatting:** Converted `STATUS.up` from milliseconds (`millis()`) to seconds in both the LAN Inspector and Serial Monitor diagnostic card.
+- **Update Check Comparison:** Replaced string inequality with semantic version comparison (`isNewerSemver`) so older GitHub Releases never show as available updates.
+- **LAN Discovery MAC Deduplication:** Deduplicated multi-NIC / WSL / Docker bridge replies by MAC address, preferring real LAN subnets and lowest RTT.
+- **Missing UI Translation Keys & Header Bar:** Fixed `Refresh`, `Copy Log`, `Copied`, and `Clear` button labels in Network Scanner and removed the horizontal scrollbar under the top navigation bar.
+
 ## [1.4.0] - 10-12-2026
 ### Added
 - **LAN Network Scanner & Controller Inspector Tab (`Network (LAN)`):**

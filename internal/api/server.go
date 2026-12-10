@@ -231,13 +231,47 @@ func (s *Server) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	latest := strings.TrimPrefix(rel.TagName, "v")
-	hasUpdate := current != "" && latest != "" && latest != current
+	hasUpdate := isNewerSemver(latest, current)
 	writeOK(w, map[string]any{
 		"current":     current,
 		"latest":      latest,
 		"has_update":  hasUpdate,
 		"release_url": rel.HTMLURL,
 	})
+}
+
+func isNewerSemver(latest, current string) bool {
+	if latest == "" || current == "" {
+		return false
+	}
+	lp := strings.Split(strings.TrimPrefix(latest, "v"), ".")
+	cp := strings.Split(strings.TrimPrefix(current, "v"), ".")
+	for i := 0; i < 3; i++ {
+		var lv, cv int
+		if i < len(lp) {
+			for _, ch := range lp[i] {
+				if ch < '0' || ch > '9' {
+					break
+				}
+				lv = lv*10 + int(ch-'0')
+			}
+		}
+		if i < len(cp) {
+			for _, ch := range cp[i] {
+				if ch < '0' || ch > '9' {
+					break
+				}
+				cv = cv*10 + int(ch-'0')
+			}
+		}
+		if lv > cv {
+			return true
+		}
+		if lv < cv {
+			return false
+		}
+	}
+	return false
 }
 
 func (s *Server) handleCompileExport(w http.ResponseWriter, r *http.Request) {

@@ -249,7 +249,7 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
             </div>
           </div>
 
-          <nav className="flex items-center gap-1 overflow-x-auto">
+          <nav className="flex items-center gap-1 flex-wrap justify-end">
             <button
               onClick={() => setView('flasher')}
               className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${

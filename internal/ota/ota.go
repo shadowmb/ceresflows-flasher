@@ -169,6 +169,33 @@ func parseControllerReply(raw string, ip string, defaultPort int, rttMs int64) (
 	}, true
 }
 
+func isLikelyVirtualBridge(ip string) bool {
+	return strings.HasPrefix(ip, "172.17.") ||
+		strings.HasPrefix(ip, "172.18.") ||
+		strings.HasPrefix(ip, "172.19.") ||
+		strings.HasPrefix(ip, "172.20.") ||
+		strings.HasPrefix(ip, "172.21.") ||
+		strings.HasPrefix(ip, "172.22.") ||
+		strings.HasPrefix(ip, "172.23.") ||
+		strings.HasPrefix(ip, "172.24.") ||
+		strings.HasPrefix(ip, "172.25.") ||
+		strings.HasPrefix(ip, "172.26.") ||
+		strings.HasPrefix(ip, "172.27.") ||
+		strings.HasPrefix(ip, "172.28.") ||
+		strings.HasPrefix(ip, "172.29.") ||
+		strings.HasPrefix(ip, "172.30.") ||
+		strings.HasPrefix(ip, "172.31.")
+}
+
+func preferControllerIP(candIP string, candRTT int64, curIP string, curRTT int64) bool {
+	candVirt := isLikelyVirtualBridge(candIP)
+	curVirt := isLikelyVirtualBridge(curIP)
+	if candVirt != curVirt {
+		return !candVirt
+	}
+	return candRTT < curRTT
+}
+
 // DiscoverLAN broadcasts HYDROPONICS_DISCOVERY on a single UDP port (default 8888) and collects replies.
 func DiscoverLAN(ctx context.Context, udpPort int, timeout time.Duration) ([]DiscoveredController, error) {
 	if udpPort <= 0 {
@@ -262,7 +289,17 @@ func ScanLAN(ctx context.Context, opts ScanOptions) ([]DiscoveredController, err
 		if !ok {
 			continue
 		}
+		// Deduplicate by MAC when available (avoids duplicate entries from WSL/Docker/multi-NIC bridges),
+		// preferring real LAN subnets (192.168.*, 10.*) and lower RTT.
 		key := fmt.Sprintf("%s:%d", ctrl.IP, ctrl.Port)
+		if ctrl.MAC != "" {
+			key = "mac:" + strings.ToUpper(ctrl.MAC)
+			if existing, exists := found[key]; exists {
+				if !preferControllerIP(ctrl.IP, ctrl.RTTMs, existing.IP, existing.RTTMs) {
+					continue
+				}
+			}
+		}
 		found[key] = ctrl
 	}
 
@@ -292,6 +329,9 @@ func SendUDPCommand(ctx context.Context, ip string, port int, payload string, ti
 	}
 	if strings.Contains(strings.ToUpper(payload), "I2C_SCAN") && timeout < 6*time.Second {
 		timeout = 6 * time.Second
+	}
+	if strings.Contains(strings.ToUpper(payload), "MODBUS_SCAN") && timeout < 30*time.Second {
+		timeout = 30 * time.Second
 	}
 
 	conn, err := net.DialTimeout("udp4", net.JoinHostPort(strings.TrimSpace(ip), fmt.Sprintf("%d", port)), 2*time.Second)

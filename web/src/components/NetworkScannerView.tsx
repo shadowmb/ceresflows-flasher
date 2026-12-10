@@ -48,12 +48,13 @@ function nowTS(): string {
   return new Date().toTimeString().slice(0, 8);
 }
 
-function formatUptime(sec?: number): string {
-  if (typeof sec !== 'number' || Number.isNaN(sec)) return '—';
-  const d = Math.floor(sec / 86400);
-  const h = Math.floor((sec % 86400) / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = Math.floor(sec % 60);
+function formatUptime(ms?: number): string {
+  if (typeof ms !== 'number' || Number.isNaN(ms)) return '—';
+  const totalSec = Math.floor(ms / 1000);
+  const d = Math.floor(totalSec / 86400);
+  const h = Math.floor((totalSec % 86400) / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = Math.floor(totalSec % 60);
   if (d > 0) return `${d}d ${h}h ${m}m`;
   if (h > 0) return `${h}h ${m}m ${s}s`;
   return `${m}m ${s}s`;
@@ -119,6 +120,16 @@ export const NetworkScannerView: React.FC<Props> = ({ boards, onOpenDossier, onF
   const [owBusy, setOwBusy] = useState(false);
   const [owFound, setOwFound] = useState<string[] | null>(null);
   const [owError, setOwError] = useState('');
+
+  const [mbRx, setMbRx] = useState('16');
+  const [mbTx, setMbTx] = useState('17');
+  const [mbBaud, setMbBaud] = useState(9600);
+  const [mbFrom, setMbFrom] = useState(1);
+  const [mbTo, setMbTo] = useState(32);
+  const [mbFC, setMbFC] = useState<3 | 4>(3);
+  const [mbBusy, setMbBusy] = useState(false);
+  const [mbFound, setMbFound] = useState<number[] | null>(null);
+  const [mbError, setMbError] = useState('');
 
   // Quick Pin / Relay Tester
   const [pinNum, setPinNum] = useState('0');
@@ -217,6 +228,8 @@ export const NetworkScannerView: React.FC<Props> = ({ boards, onOpenDossier, onF
     setI2cError('');
     setOwFound(null);
     setOwError('');
+    setMbFound(null);
+    setMbError('');
     setPinResult('');
     try {
       const infoRes = await api.networkCommand({
@@ -282,7 +295,7 @@ export const NetworkScannerView: React.FC<Props> = ({ boards, onOpenDossier, onF
     }
   };
 
-  const sendRawUDP = async (payload: string) => {
+  const sendRawUDP = async (payload: string, timeoutMs?: number) => {
     if (!selected || !payload.trim()) return;
     const trimmed = payload.trim();
     setSendingCmd(true);
@@ -292,6 +305,7 @@ export const NetworkScannerView: React.FC<Props> = ({ boards, onOpenDossier, onF
         ip: selected.ip,
         port: selected.port,
         payload: trimmed,
+        timeout_ms: timeoutMs,
       });
       appendLog({ ts: nowTS(), dir: 'rx', text: res.reply, rttMs: res.rtt_ms });
       return res;
@@ -351,6 +365,39 @@ export const NetworkScannerView: React.FC<Props> = ({ boards, onOpenDossier, onF
     setOwFound(roms);
   };
 
+  const handleModbusScan = async () => {
+    if (!selected || mbRx.trim() === '' || mbTx.trim() === '') return;
+    setMbBusy(true);
+    setMbError('');
+    setMbFound(null);
+    const count = Math.max(1, mbTo - mbFrom + 1);
+    const estTimeoutMs = Math.max(12000, count * 350 + 3000);
+    const payload = JSON.stringify({
+      id: 22,
+      cmd: 'MODBUS_SCAN',
+      params: {
+        rx: Number(mbRx),
+        tx: Number(mbTx),
+        baudRate: mbBaud,
+        rangeFrom: mbFrom,
+        rangeTo: mbTo,
+        probeFC: mbFC,
+      },
+    });
+    const res = await sendRawUDP(payload, estTimeoutMs);
+    setMbBusy(false);
+    if (!res?.parsed) {
+      setMbError(t('network.no_response'));
+      return;
+    }
+    if (res.parsed.ok === 0) {
+      setMbError(String(res.parsed.error || 'MODBUS_SCAN failed'));
+      return;
+    }
+    const found = Array.isArray(res.parsed.found) ? res.parsed.found.map(Number) : [];
+    setMbFound(found);
+  };
+
   const handleQuickPinTest = async () => {
     if (!selected || pinNum.trim() === '') return;
     setPinBusy(true);
@@ -389,6 +436,7 @@ export const NetworkScannerView: React.FC<Props> = ({ boards, onOpenDossier, onF
       missing_commands: capabilityDiff.missing,
       i2c_found: i2cFound?.map((a) => `0x${a.toString(16).toUpperCase().padStart(2, '0')} (${a})`) || null,
       onewire_found: owFound,
+      modbus_found: mbFound,
     };
     navigator.clipboard.writeText(JSON.stringify(snapshot, null, 2));
     setCopiedSnapshot(true);
@@ -404,6 +452,7 @@ export const NetworkScannerView: React.FC<Props> = ({ boards, onOpenDossier, onF
 
   const hasI2C = capSet.has('I2C_SCAN');
   const hasOneWire = capSet.has('ONEWIRE_SCAN');
+  const hasModbus = capSet.has('MODBUS_SCAN');
 
   return (
     <div className="space-y-4">
@@ -604,7 +653,7 @@ export const NetworkScannerView: React.FC<Props> = ({ boards, onOpenDossier, onF
                       className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 flex items-center gap-1.5 cursor-pointer"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${refreshingInfo ? 'animate-spin' : ''}`} />
-                      {t('common.refresh')}
+                      {t('network.refresh')}
                     </button>
                     {selected.supports_ota && (
                       <button
@@ -633,7 +682,7 @@ export const NetworkScannerView: React.FC<Props> = ({ boards, onOpenDossier, onF
                       className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 flex items-center gap-1.5 cursor-pointer"
                     >
                       {copiedSnapshot ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                      {copiedSnapshot ? t('common.copied') : t('network.copy_snapshot')}
+                      {copiedSnapshot ? t('network.copied') : t('network.copy_snapshot')}
                     </button>
                   </div>
                 </div>
@@ -822,6 +871,100 @@ export const NetworkScannerView: React.FC<Props> = ({ boards, onOpenDossier, onF
                   </div>
                 </div>
 
+                {/* Modbus RTU Scanner */}
+                <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                      <Search className="w-3.5 h-3.5 text-amber-400" /> MODBUS_SCAN (RS485 / UART)
+                    </span>
+                    {!hasModbus && <span className="text-[10px] text-amber-400">{t('network.not_compiled')}</span>}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-1">
+                      <span className="text-[10px] text-slate-400 uppercase">RX</span>
+                      <input
+                        type="number"
+                        value={mbRx}
+                        onChange={(e) => setMbRx(e.target.value)}
+                        className="w-16 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+                      />
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <span className="text-[10px] text-slate-400 uppercase">TX</span>
+                      <input
+                        type="number"
+                        value={mbTx}
+                        onChange={(e) => setMbTx(e.target.value)}
+                        className="w-16 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+                      />
+                    </div>
+                    <select
+                      value={mbBaud}
+                      onChange={(e) => setMbBaud(Number(e.target.value))}
+                      className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+                    >
+                      {[4800, 9600, 19200, 38400, 57600, 115200].map((b) => (
+                        <option key={b} value={b}>
+                          {b} baud
+                        </option>
+                      ))}
+                    </select>
+                    <div className="flex items-center gap-1">
+                      <span className="text-[10px] text-slate-400 uppercase">ID</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={247}
+                        value={mbFrom}
+                        onChange={(e) => setMbFrom(Math.max(1, Number(e.target.value) || 1))}
+                        className="w-14 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+                      />
+                      <span className="text-slate-500 text-xs">–</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={247}
+                        value={mbTo}
+                        onChange={(e) => setMbTo(Math.min(247, Number(e.target.value) || 32))}
+                        className="w-14 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+                      />
+                    </div>
+                    <select
+                      value={mbFC}
+                      onChange={(e) => setMbFC(Number(e.target.value) as 3 | 4)}
+                      className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+                    >
+                      <option value={3}>FC03 (Holding)</option>
+                      <option value={4}>FC04 (Input)</option>
+                    </select>
+                    <button
+                      onClick={handleModbusScan}
+                      disabled={mbBusy || !hasModbus || !mbRx.trim() || !mbTx.trim()}
+                      className="px-3 py-1.5 rounded-lg bg-amber-600/85 hover:bg-amber-500 disabled:opacity-40 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {mbBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
+                      {mbBusy ? t('network.scanning') : t('network.scan_modbus')}
+                    </button>
+                  </div>
+                  {mbError && <p className="text-[11px] text-rose-400">{mbError}</p>}
+                  {mbFound && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {mbFound.length === 0 ? (
+                        <span className="text-[11px] text-slate-500">{t('network.no_devices_bus')}</span>
+                      ) : (
+                        mbFound.map((id) => (
+                          <span
+                            key={id}
+                            className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-200 font-mono text-[11px]"
+                          >
+                            Slave ID: {id}
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
+
                 {/* Quick Pin / Relay Tester */}
                 <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-2">
                   <span className="text-xs font-bold text-slate-200 block">{t('network.pin_tester_title')}</span>
@@ -893,14 +1036,14 @@ export const NetworkScannerView: React.FC<Props> = ({ boards, onOpenDossier, onF
                       className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-[11px] text-slate-300 flex items-center gap-1 cursor-pointer"
                     >
                       {copiedConsole ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                      {copiedConsole ? t('common.copied') : t('serial.copy_log')}
+                      {copiedConsole ? t('network.copied') : t('network.copy_log')}
                     </button>
                     <button
                       onClick={() => setConsoleLog([])}
                       disabled={consoleLog.length === 0}
                       className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-[11px] text-slate-300 flex items-center gap-1 cursor-pointer"
                     >
-                      <Trash2 className="w-3 h-3" /> {t('common.clear')}
+                      <Trash2 className="w-3 h-3" /> {t('serial.clear')}
                     </button>
                   </div>
                 </div>
