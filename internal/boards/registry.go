@@ -39,6 +39,15 @@ type BoardCommand struct {
 	Category string `json:"category,omitempty"`
 }
 
+// DefaultPins holds optional default I2C / UART (Modbus) GPIO pin numbers synced from CeresFlows templates.
+type DefaultPins struct {
+	I2CSDA    *int   `json:"i2c_sda,omitempty"`
+	I2CSCL    *int   `json:"i2c_scl,omitempty"`
+	UARTRX    *int   `json:"uart_rx,omitempty"`
+	UARTTX    *int   `json:"uart_tx,omitempty"`
+	UARTLabel string `json:"uart_label,omitempty"`
+}
+
 // Board represents a single controller loaded from boards/<id>/board.json.
 type Board struct {
 	ID              string           `json:"id"`
@@ -60,6 +69,7 @@ type Board struct {
 	VidPids         []string         `json:"vid_pids"`
 	DetectPatterns  []string         `json:"detect_patterns"`
 	Specs           Specs            `json:"specs"`
+	DefaultPins     *DefaultPins     `json:"default_pins,omitempty"`
 	PinCounts       map[string]int   `json:"pin_counts,omitempty"`
 	Electrical      *ElectricalSpecs `json:"electrical_specs,omitempty"`
 	Constraints     []string         `json:"constraints,omitempty"`

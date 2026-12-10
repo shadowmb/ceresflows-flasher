@@ -52,6 +52,10 @@
   ],
   "notes_en": "Connect via a data-capable Micro-USB cable. Uses CP2102 or CH340 USB bridge.",
   "notes_bg": "Свържете с Micro-USB кабел за данни (не само за зареждане). Използва CP2102 или CH340 чип.",
+  "default_pins": {
+    "i2c_sda": 4,
+    "i2c_scl": 5
+  },
   "pin_counts": {
     "digital": 11,
     "analog": 1,

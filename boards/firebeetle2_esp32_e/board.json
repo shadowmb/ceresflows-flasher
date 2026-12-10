@@ -53,6 +53,13 @@
   ],
   "notes_en": "Connect via USB-C. Uses CH340K/C bridge (install WCH CH340 driver on Windows if port is missing).",
   "notes_bg": "Свържете през USB-C. Използва CH340K/C чип (инсталирайте WCH CH340 драйвера под Windows, ако портът липсва).",
+  "default_pins": {
+    "i2c_sda": 21,
+    "i2c_scl": 22,
+    "uart_rx": 16,
+    "uart_tx": 17,
+    "uart_label": "Serial2 (RS485 / UART)"
+  },
   "pin_counts": {
     "digital": 18,
     "analog": 11,

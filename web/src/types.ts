@@ -47,6 +47,14 @@ export interface BoardCommand {
   category?: string;
 }
 
+export interface DefaultPins {
+  i2c_sda?: number;
+  i2c_scl?: number;
+  uart_rx?: number;
+  uart_tx?: number;
+  uart_label?: string;
+}
+
 export interface Board {
   id: string;
   name: string;
@@ -67,6 +75,7 @@ export interface Board {
   vid_pids: string[];
   detect_patterns: string[];
   specs: BoardSpecs;
+  default_pins?: DefaultPins;
   pin_counts?: Record<string, number>;
   electrical_specs?: ElectricalSpecs;
   constraints?: string[];

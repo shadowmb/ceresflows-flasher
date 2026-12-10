@@ -58,6 +58,13 @@
   ],
   "notes_en": "Industrial 24V DIN-rail ESP32 controller with 0-10V analog inputs (ADS1115), OLED display, and RS485. Required Adafruit libraries install automatically.",
   "notes_bg": "Индустриален 24V DIN-шина ESP32 контролер с 0-10V аналогови входове (ADS1115), OLED дисплей и RS485. Нужните Adafruit библиотеки се инсталират автоматично.",
+  "default_pins": {
+    "i2c_sda": 16,
+    "i2c_scl": 17,
+    "uart_rx": 13,
+    "uart_tx": 2,
+    "uart_label": "RS485 (Built-in)"
+  },
   "pin_counts": {
     "digital": 6,
     "analog": 6,

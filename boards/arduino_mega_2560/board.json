@@ -51,6 +51,13 @@
   ],
   "notes_en": "5V AVR board with 54 digital pins, 16 analog inputs, and 3 extra hardware UARTs for Modbus RTU.",
   "notes_bg": "5V AVR платка с 54 цифрови пина, 16 аналогови входа и 3 допълнителни хардуерни UART-а за Modbus RTU.",
+  "default_pins": {
+    "i2c_sda": 20,
+    "i2c_scl": 21,
+    "uart_rx": 19,
+    "uart_tx": 18,
+    "uart_label": "Serial1 (19/18)"
+  },
   "pin_counts": {
     "digital": 54,
     "analog": 16,

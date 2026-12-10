@@ -126,7 +126,7 @@ export const NetworkScannerView: React.FC<Props> = ({ boards, onOpenDossier, onF
   const [mbBaud, setMbBaud] = useState(9600);
   const [mbFrom, setMbFrom] = useState(1);
   const [mbTo, setMbTo] = useState(32);
-  const [mbFC, setMbFC] = useState<3 | 4>(3);
+  const [mbFC, setMbFC] = useState<1 | 3 | 4>(3);
   const [mbBusy, setMbBusy] = useState(false);
   const [mbFound, setMbFound] = useState<number[] | null>(null);
   const [mbError, setMbError] = useState('');
@@ -164,6 +164,16 @@ export const NetworkScannerView: React.FC<Props> = ({ boards, onOpenDossier, onF
     () => (selected ? matchBoard(selected.model, boards) : null),
     [selected, boards]
   );
+
+  // Auto-fill default I2C and UART/Modbus pins from the matched board's template
+  useEffect(() => {
+    const dp = matchedBoard?.default_pins;
+    if (!dp) return;
+    setI2cSda(typeof dp.i2c_sda === 'number' ? String(dp.i2c_sda) : '');
+    setI2cScl(typeof dp.i2c_scl === 'number' ? String(dp.i2c_scl) : '');
+    if (typeof dp.uart_rx === 'number') setMbRx(String(dp.uart_rx));
+    if (typeof dp.uart_tx === 'number') setMbTx(String(dp.uart_tx));
+  }, [selectedKey, matchedBoard?.id]);
 
   const capSet = useMemo(() => {
     const s = new Set<string>();
@@ -378,7 +388,7 @@ export const NetworkScannerView: React.FC<Props> = ({ boards, onOpenDossier, onF
       params: {
         rx: Number(mbRx),
         tx: Number(mbTx),
-        baudRate: mbBaud,
+        baud: mbBaud,
         rangeFrom: mbFrom,
         rangeTo: mbTo,
         probeFC: mbFC,
@@ -875,7 +885,12 @@ export const NetworkScannerView: React.FC<Props> = ({ boards, onOpenDossier, onF
                 <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                      <Search className="w-3.5 h-3.5 text-amber-400" /> MODBUS_SCAN (RS485 / UART)
+                      <Search className="w-3.5 h-3.5 text-amber-400" /> MODBUS_SCAN
+                      {matchedBoard?.default_pins?.uart_label && (
+                        <span className="text-[10px] font-normal text-sky-300 bg-sky-500/10 border border-sky-500/30 px-1.5 py-0.5 rounded">
+                          {matchedBoard.default_pins.uart_label}
+                        </span>
+                      )}
                     </span>
                     {!hasModbus && <span className="text-[10px] text-amber-400">{t('network.not_compiled')}</span>}
                   </div>
@@ -931,11 +946,12 @@ export const NetworkScannerView: React.FC<Props> = ({ boards, onOpenDossier, onF
                     </div>
                     <select
                       value={mbFC}
-                      onChange={(e) => setMbFC(Number(e.target.value) as 3 | 4)}
+                      onChange={(e) => setMbFC(Number(e.target.value) as 1 | 3 | 4)}
                       className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
                     >
                       <option value={3}>FC03 (Holding)</option>
                       <option value={4}>FC04 (Input)</option>
+                      <option value={1}>FC01 (Coils / Relays)</option>
                     </select>
                     <button
                       onClick={handleModbusScan}

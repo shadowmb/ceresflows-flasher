@@ -52,6 +52,13 @@
   ],
   "notes_en": "Connect via USB-C. Native USB CDC (CDCOnBoot=cdc) and 1.9MB OTA partition are enabled automatically.",
   "notes_bg": "Свържете през USB-C. Нативният USB Serial (CDCOnBoot=cdc) и 1.9MB OTA дял се включват автоматично.",
+  "default_pins": {
+    "i2c_sda": 19,
+    "i2c_scl": 20,
+    "uart_rx": 14,
+    "uart_tx": 8,
+    "uart_label": "Serial1 (UART)"
+  },
   "pin_counts": {
     "digital": 17,
     "analog": 7,

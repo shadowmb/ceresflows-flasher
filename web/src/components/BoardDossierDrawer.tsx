@@ -185,6 +185,21 @@ export const BoardDossierDrawer: React.FC<Props> = ({ board, onClose, onSelectFo
                 )}
               </div>
 
+              {board.default_pins && (
+                <div className="pt-2 border-t border-slate-800/80 flex flex-wrap gap-2 text-[11px] font-mono">
+                  {typeof board.default_pins.i2c_sda === 'number' && typeof board.default_pins.i2c_scl === 'number' && (
+                    <span className="px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-sky-300">
+                      I2C: SDA GPIO {board.default_pins.i2c_sda} / SCL GPIO {board.default_pins.i2c_scl}
+                    </span>
+                  )}
+                  {typeof board.default_pins.uart_rx === 'number' && typeof board.default_pins.uart_tx === 'number' && (
+                    <span className="px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-amber-300">
+                      {board.default_pins.uart_label || 'UART'}: RX GPIO {board.default_pins.uart_rx} / TX GPIO {board.default_pins.uart_tx}
+                    </span>
+                  )}
+                </div>
+              )}
+
               {board.features && board.features.length > 0 && (
                 <div className="pt-2 border-t border-slate-800/80 space-y-2">
                   <div className="text-xs font-semibold uppercase text-slate-400 flex items-center gap-1.5">

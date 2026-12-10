@@ -2,6 +2,15 @@
 
 All notable changes to **CeresFlows Firmware Flasher** are documented in this file.
 
+## [1.4.2] - 10-12-2026
+### Added
+- **Default Bus Pins (`default_pins`) from CeresFlows Templates:** Added default I2C (`SDA`/`SCL`) and UART/RS485 (`RX`/`TX`, label) GPIO mappings to `boards/<id>/board.json` for all supported controllers.
+- **Auto-Fill Bus Scanner Pins & Dossier Display:** Selecting a controller in `Network (LAN)` automatically populates its default I2C and Modbus RTU RX/TX pins; default bus pins are also shown in the Board Dossier.
+- **`FC01 (Coils / Relays)` Probe Option** added to `MODBUS_SCAN`.
+
+### Fixed
+- **`MODBUS_SCAN` Backward Compatibility:** Switched the baud parameter key to `"baud"` (matching CeresFlows backend `controller_controller.go`) so both older and current firmware builds respond reliably.
+
 ## [1.4.1] - 10-12-2026
 ### Added
 - **Modbus RTU Bus Scanner (`MODBUS_SCAN`):** Added RS485/UART Modbus scanner (RX/TX pins, baud rate, Slave ID range `1–247`, `FC03`/`FC04` probe) to the LAN Controller Inspector with automatic extended UDP timeout.
