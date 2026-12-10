@@ -121,7 +121,7 @@ export const FlasherView: React.FC<Props> = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const selectedBoard = boards.find((b) => b.id === selectedBoardId) || boards[0];
+  const selectedBoard = boards.find((b) => b.id === selectedBoardId) || null;
   const coreStatus: CoreStatus | undefined = packages?.cores.find((c) => c.id === selectedBoard?.core);
   const selectedPortObj = ports.find((p) => p.address === selectedPort);
 
@@ -423,6 +423,7 @@ export const FlasherView: React.FC<Props> = ({
                 onChange={(e) => onSelectBoard(e.target.value)}
                 className="flex-1 min-w-0 w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-500 truncate"
               >
+                <option value="">{t('step2.select_board_placeholder')}</option>
                 {boards.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name} ({b.family})

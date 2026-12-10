@@ -33,6 +33,7 @@
   "step2": {
     "title": "2. Select Board & USB Port",
     "board_label": "Target Controller",
+    "select_board_placeholder": "— Select controller (or load .ino) —",
     "search_board": "Filter boards by name, chip, bus...",
     "open_dossier": "Board Dossier",
     "core_missing_title": "Board package not installed",

@@ -45,10 +45,7 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
 
   const loadBoards = async () => {
     const list = await api.listBoards();
-    setBoards(list);
-    if (!selectedBoardId && list.length > 0) {
-      setSelectedBoardId(list[0].id);
-    }
+    setBoards(Array.isArray(list) ? list : []);
   };
 
   const refreshPackages = () => {
@@ -215,14 +212,14 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
   return (
     <div className="min-h-screen flex flex-col">
       <header className="sticky top-0 z-30 bg-slate-950/90 backdrop-blur border-b border-slate-800">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center">
-              <Zap className="w-5 h-5 text-emerald-400" />
+        <div className="max-w-7xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center shrink-0">
+              <Zap className="w-4 h-4 text-emerald-400" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="font-bold text-white text-sm sm:text-base leading-tight">{appName}</h1>
+                <h1 className="font-bold text-white text-sm leading-tight whitespace-nowrap">{appName}</h1>
                 {bootstrap?.branding.version && (
                   <button
                     onClick={() => {
@@ -230,7 +227,7 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
                       api.getChangelog().then((c) => setChangelogMd(c.markdown || '')).catch(() => {});
                     }}
                     title="Changelog"
-                    className="px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono text-emerald-400 cursor-pointer"
+                    className="px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono text-emerald-400 cursor-pointer shrink-0"
                   >
                     v{bootstrap.branding.version}
                   </button>
@@ -240,20 +237,20 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
                     href={updateInfo.release_url || bootstrap?.branding.repo_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/30"
+                    className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/30 shrink-0"
                   >
                     ↑ v{updateInfo.latest}
                   </a>
                 )}
               </div>
-              {subtitle && <p className="text-[11px] text-slate-400 hidden sm:block">{subtitle}</p>}
+              {subtitle && <p className="text-[11px] text-slate-400 hidden xl:block truncate">{subtitle}</p>}
             </div>
           </div>
 
-          <nav className="flex flex-wrap items-center gap-1.5">
+          <nav className="flex items-center gap-1 overflow-x-auto">
             <button
               onClick={() => setView('flasher')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                 view === 'flasher' ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-800'
               }`}
             >
@@ -261,7 +258,7 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
             </button>
             <button
               onClick={() => setView('serial')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                 view === 'serial' ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-800'
               }`}
             >
@@ -270,7 +267,7 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
             </button>
             <button
               onClick={() => setView('catalog')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                 view === 'catalog' ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-800'
               }`}
             >
@@ -278,19 +275,19 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
             </button>
             <button
               onClick={() => setShowPackages(true)}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               <Package className="w-3.5 h-3.5 text-emerald-400" /> {t('nav.packages')}
               <span className="px-1.5 py-0.2 rounded-full bg-slate-800 text-[10px] text-emerald-300">{installedCount}</span>
             </button>
             <button
               onClick={() => setShowDrivers(true)}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               <Wrench className="w-3.5 h-3.5" /> {t('nav.drivers')}
             </button>
 
-            <div className="flex items-center gap-1 ml-1 bg-slate-900 border border-slate-800 rounded-lg px-2 py-1">
+            <div className="flex items-center gap-1 ml-1 bg-slate-900 border border-slate-800 rounded-lg px-2 py-1 shrink-0">
               <Globe className="w-3.5 h-3.5 text-slate-400" />
               <select
                 value={lang}
@@ -308,7 +305,7 @@ const Shell: React.FC<{ bootstrap: BootstrapInfo | null }> = ({ bootstrap }) => 
             <button
               onClick={handleExit}
               title={t('nav.exit')}
-              className="p-2 rounded-lg text-slate-400 hover:bg-rose-500/15 hover:text-rose-400 cursor-pointer"
+              className="p-2 rounded-lg text-slate-400 hover:bg-rose-500/15 hover:text-rose-400 shrink-0 cursor-pointer"
             >
               <Power className="w-4 h-4" />
             </button>

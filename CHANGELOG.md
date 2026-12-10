@@ -2,6 +2,12 @@
 
 All notable changes to **CeresFlows Firmware Flasher** are documented in this file.
 
+## [1.3.1] - 10-12-2026
+### Changed
+- Header navigation compacted onto a single balanced row (`max-w-7xl`).
+- No controller is pre-selected on startup — shows a clean placeholder until the user selects a board or loads an `.ino` file.
+- Wired verified CeresFlows driver mirror URLs and SHA-256 hashes in `drivers/drivers.json`.
+
 ## [1.3.0] - 10-12-2026
 ### Added
 - **11 / 11 CeresFlows controllers:** Added `lilygo_t_relay_4` and `norvi_iiot_ae04_v` (with auto-installed Adafruit libraries) to `boards/`.
