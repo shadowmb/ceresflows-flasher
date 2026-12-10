@@ -180,5 +180,17 @@
     "allow_firewall": "Allow OTA in Windows Firewall (1-click)",
     "firewall_ok": "Windows Firewall rule added! Try WiFi OTA now.",
     "no_ota_badge": "No OTA"
+  },
+  "help": {
+    "erase_flash": "Completely wipes the controller's flash memory before uploading (ESP32/ESP8266). Use this when changing WiFi credentials or switching firmware so old saved EEPROM settings are cleared.",
+    "verify_boot": "After upload finishes, listens on the USB serial port for 6 seconds to confirm the controller boots cleanly and reports its READY version and WiFi IP address.",
+    "export_bin": "Compiles the loaded .ino into a ready-to-use .bin (or .hex for AVR) file without needing a board connected. Useful for archiving or sharing precompiled OTA binaries.",
+    "upload_mode": "USB Cable compiles and flashes directly over Serial (works on any fresh board). WiFi OTA pushes the compiled .bin over your local network to a controller already running WiFi firmware with OTA enabled.",
+    "ota_firewall": "During WiFi OTA, the ESP32/ESP8266 connects back to this PC over HTTP to download the .bin file. Windows Firewall blocks incoming connections by default — clicking this button clears stale Block rules and adds a one-time Allow rule.",
+    "board_package": "Board cores (compilers & SDKs) are stored externally in arduino-data/. Each family is downloaded once, works 100% offline afterwards, and can be deleted anytime in Packages to free disk space.",
+    "dtr_reset": "Asserts the USB DTR line when connecting. On Arduino AVR/R4 boards this resets the controller so you see startup logs; on some ESP32/ESP8266 boards keep it OFF to avoid unintended resets.",
+    "quick_commands": "One-click CeresFlows JSON test commands loaded from the external presets/commands.json file. Edit that JSON file to add your own commands without recompiling.",
+    "build_cache": "Compiled core object files are cached locally so repeat builds run ~10x faster (e.g. ~14s instead of ~2.5 min on ESP32). Clearing the cache safely frees disk space.",
+    "custom_libraries": "Standard libraries can be searched and installed from Arduino Library Manager. For private or custom libraries, import a .zip here or drop the library folder directly into the local libraries/ directory."
   }
 }

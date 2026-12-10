@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useI18n } from '../i18n';
+import { InfoTip } from './InfoTip';
 import type { CommandPreset, SerialMonitorStatus, SerialPort } from '../types';
 
 export interface SerialLogEntry {
@@ -193,16 +194,19 @@ export const SerialMonitorView: React.FC<Props> = ({ status, lines, onClearLines
           </select>
         </div>
 
-        <label className="flex items-center gap-2 text-xs text-slate-300 pb-2 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            disabled={status.connected}
-            checked={dtr}
-            onChange={(e) => setDtr(e.target.checked)}
-            className="accent-emerald-500 w-4 h-4"
-          />
-          {t('serial.dtr')}
-        </label>
+        <div className="flex items-center gap-1.5 pb-2">
+          <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              disabled={status.connected}
+              checked={dtr}
+              onChange={(e) => setDtr(e.target.checked)}
+              className="accent-emerald-500 w-4 h-4"
+            />
+            {t('serial.dtr')}
+          </label>
+          <InfoTip text={t('help.dtr_reset')} />
+        </div>
 
         {status.connected ? (
           <button
@@ -234,6 +238,7 @@ export const SerialMonitorView: React.FC<Props> = ({ status, lines, onClearLines
         <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-2.5">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
             <Zap className="w-3.5 h-3.5 text-emerald-400" /> {t('serial.quick_commands')}
+            <InfoTip text={t('help.quick_commands')} />
           </div>
           <div className="flex flex-wrap gap-2">
             {presets.map((p) => (

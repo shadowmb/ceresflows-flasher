@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X, Download, Trash2, Search, Upload, Loader2, HardDrive, Package } from 'lucide-react';
 import { api } from '../services/api';
 import { useI18n } from '../i18n';
+import { InfoTip } from './InfoTip';
 import type { CatalogLibrary, InstalledLibrary, PackagesPayload, SearchLibraryResult } from '../types';
 
 interface Props {
@@ -122,16 +123,19 @@ export const PackageManagerModal: React.FC<Props> = ({
               <HardDrive className="w-3.5 h-3.5 text-emerald-400" />
               {t('packages.total_disk')}: <strong className="text-slate-200">{fmtSize(packages?.total_mb || 0)}</strong>
             </span>
-            <button
-              disabled={pkgBusy}
-              onClick={async () => {
-                await api.clearCache();
-                onRefreshPackages();
-              }}
-              className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 disabled:opacity-50 cursor-pointer"
-            >
-              {t('packages.clear_cache')} ({fmtSize(packages?.cache_mb || 0)})
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                disabled={pkgBusy}
+                onClick={async () => {
+                  await api.clearCache();
+                  onRefreshPackages();
+                }}
+                className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 disabled:opacity-50 cursor-pointer"
+              >
+                {t('packages.clear_cache')} ({fmtSize(packages?.cache_mb || 0)})
+              </button>
+              <InfoTip text={t('help.build_cache')} align="right" />
+            </div>
           </div>
         </div>
 
@@ -214,6 +218,7 @@ export const PackageManagerModal: React.FC<Props> = ({
                 >
                   <Upload className="w-3.5 h-3.5" /> {t('packages.import_zip')}
                 </button>
+                <InfoTip text={t('help.custom_libraries')} align="right" />
               </div>
               <p className="text-[11px] text-slate-500">{t('packages.local_libs_note')}</p>
 

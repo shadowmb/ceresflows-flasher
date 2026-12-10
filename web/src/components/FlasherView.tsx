@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useI18n } from '../i18n';
+import { InfoTip } from './InfoTip';
 import type { Board, CoreStatus, DiscoveredController, FlashEvent, PackagesPayload, SerialPort, SketchAnalysis } from '../types';
 
 interface Props {
@@ -464,7 +465,10 @@ export const FlasherView: React.FC<Props> = ({
 
             {selectedBoard && coreStatus && !coreStatus.installed && (
               <div className="bg-amber-500/10 border border-amber-500/35 rounded-xl p-3.5 space-y-2.5">
-                <div className="text-xs font-bold text-amber-300">{t('step2.core_missing_title')}</div>
+                <div className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                  <span>{t('step2.core_missing_title')}</span>
+                  <InfoTip text={t('help.board_package')} />
+                </div>
                 <p className="text-xs text-amber-100/80">
                   {t('step2.core_missing_desc', {
                     core: coreStatus.name,
@@ -516,23 +520,26 @@ export const FlasherView: React.FC<Props> = ({
           <div className="space-y-3 min-w-0">
             <div className="flex items-center justify-between gap-2">
               {selectedBoard?.supports_ota ? (
-                <div className="flex bg-slate-950 border border-slate-800 rounded-lg p-0.5 text-xs">
-                  <button
-                    onClick={() => setUploadMode('usb')}
-                    className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1 cursor-pointer ${
-                      uploadMode === 'usb' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    <Usb className="w-3.5 h-3.5" /> {t('ota.mode_usb')}
-                  </button>
-                  <button
-                    onClick={() => setUploadMode('ota')}
-                    className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1 cursor-pointer ${
-                      uploadMode === 'ota' ? 'bg-sky-600 text-white' : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    <Wifi className="w-3.5 h-3.5" /> {t('ota.mode_ota')}
-                  </button>
+                <div className="flex items-center gap-1.5">
+                  <div className="flex bg-slate-950 border border-slate-800 rounded-lg p-0.5 text-xs">
+                    <button
+                      onClick={() => setUploadMode('usb')}
+                      className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1 cursor-pointer ${
+                        uploadMode === 'usb' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <Usb className="w-3.5 h-3.5" /> {t('ota.mode_usb')}
+                    </button>
+                    <button
+                      onClick={() => setUploadMode('ota')}
+                      className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1 cursor-pointer ${
+                        uploadMode === 'ota' ? 'bg-sky-600 text-white' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <Wifi className="w-3.5 h-3.5" /> {t('ota.mode_ota')}
+                    </button>
+                  </div>
+                  <InfoTip text={t('help.upload_mode')} />
                 </div>
               ) : (
                 <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -624,19 +631,22 @@ export const FlasherView: React.FC<Props> = ({
                 )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  {fwAllowed ? (
-                    <span className="text-xs text-emerald-400 font-medium flex items-center gap-1.5">
-                      <ShieldCheck className="w-4 h-4" /> {t('ota.firewall_ok')}
-                    </span>
-                  ) : (
-                    <button
-                      disabled={fwBusy}
-                      onClick={handleAllowFirewall}
-                      className="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 font-semibold flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <ShieldCheck className="w-3.5 h-3.5" /> {t('ota.allow_firewall')}
-                    </button>
-                  )}
+                  <div className="flex items-center gap-1.5">
+                    {fwAllowed ? (
+                      <span className="text-xs text-emerald-400 font-medium flex items-center gap-1.5">
+                        <ShieldCheck className="w-4 h-4" /> {t('ota.firewall_ok')}
+                      </span>
+                    ) : (
+                      <button
+                        disabled={fwBusy}
+                        onClick={handleAllowFirewall}
+                        className="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 font-semibold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5" /> {t('ota.allow_firewall')}
+                      </button>
+                    )}
+                    <InfoTip text={t('help.ota_firewall')} />
+                  </div>
                   {!fwAllowed && fwMsg && <span className="text-[11px] text-rose-300">{fwMsg}</span>}
                 </div>
               </div>
@@ -709,25 +719,31 @@ export const FlasherView: React.FC<Props> = ({
         {uploadMode === 'usb' && (
           <div className="space-y-2 text-xs text-slate-300">
             {selectedBoard?.erase_flash_opt && (
+              <div className="flex items-center gap-2">
+                <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={eraseFlash}
+                    onChange={(e) => setEraseFlash(e.target.checked)}
+                    className="accent-emerald-500 w-4 h-4 rounded"
+                  />
+                  <span>{t('step3.erase_flash')}</span>
+                </label>
+                <InfoTip text={t('help.erase_flash')} />
+              </div>
+            )}
+            <div className="flex items-center gap-2">
               <label className="flex items-center gap-2.5 cursor-pointer select-none">
                 <input
                   type="checkbox"
-                  checked={eraseFlash}
-                  onChange={(e) => setEraseFlash(e.target.checked)}
+                  checked={verifyBoot}
+                  onChange={(e) => setVerifyBoot(e.target.checked)}
                   className="accent-emerald-500 w-4 h-4 rounded"
                 />
-                <span>{t('step3.erase_flash')}</span>
+                <span>{t('step3.verify_boot')}</span>
               </label>
-            )}
-            <label className="flex items-center gap-2.5 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={verifyBoot}
-                onChange={(e) => setVerifyBoot(e.target.checked)}
-                className="accent-emerald-500 w-4 h-4 rounded"
-              />
-              <span>{t('step3.verify_boot')}</span>
-            </label>
+              <InfoTip text={t('help.verify_boot')} />
+            </div>
           </div>
         )}
 
@@ -772,21 +788,24 @@ export const FlasherView: React.FC<Props> = ({
             {flashBusy ? t('step3.flashing_btn') : uploadMode === 'ota' ? t('ota.flash_ota_btn') : t('step3.flash_btn')}
           </button>
           {!flashBusy && (
-            <button
-              disabled={!canExport}
-              onClick={() =>
-                selectedBoard &&
-                onStartExport({
-                  code,
-                  filename: filename || `${selectedBoard.id}.ino`,
-                  board_id: selectedBoard.id,
-                  port_vid_pid: selectedPortObj?.vid_pid || '',
-                })
-              }
-              className="px-4 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-100 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed shrink-0"
-            >
-              <Download className="w-4 h-4 text-emerald-400" /> {t('step3.export_bin_btn')}
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                disabled={!canExport}
+                onClick={() =>
+                  selectedBoard &&
+                  onStartExport({
+                    code,
+                    filename: filename || `${selectedBoard.id}.ino`,
+                    board_id: selectedBoard.id,
+                    port_vid_pid: selectedPortObj?.vid_pid || '',
+                  })
+                }
+                className="px-4 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-100 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
+              >
+                <Download className="w-4 h-4 text-emerald-400" /> {t('step3.export_bin_btn')}
+              </button>
+              <InfoTip text={t('help.export_bin')} align="right" />
+            </div>
           )}
           {flashBusy && (
             <button

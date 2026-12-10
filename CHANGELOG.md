@@ -2,6 +2,11 @@
 
 All notable changes to **CeresFlows Firmware Flasher** are documented in this file.
 
+## [1.3.2] - 10-12-2026
+### Added
+- **Contextual `(i)` Help Popovers:** Added a reusable `<InfoTip />` component across 10 key technical options (Upload Mode, Board Package, Windows Firewall OTA, Erase Flash, Serial Boot Verify, Export `.bin`/`.hex`, DTR Reset, Quick Test Commands, Build Cache, and Custom Libraries). All help descriptions live in `locales/*.json` (`"help"` section) so new languages automatically translate them.
+- **Comprehensive GitHub `README.md`:** Documented the full `v1.3.2` feature set, Mermaid architecture diagram, portable directory layout, 11-controller support table, data-driven extensibility guide (no-recompile), and local/CI build instructions.
+
 ## [1.3.1] - 10-12-2026
 ### Changed
 - Header navigation compacted onto a single balanced row (`max-w-7xl`).
