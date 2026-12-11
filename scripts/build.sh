@@ -12,7 +12,7 @@ echo "=== [1/4] Building Web UI ==="
 
 echo "=== [2/4] Building Go binary (Linux amd64, CGO_ENABLED=0) ==="
 rm -rf "$DIST_DIR"
-mkdir -p "$DIST_DIR/bin" "$DIST_DIR/drivers"
+mkdir -p "$DIST_DIR/bin"
 (cd "$ROOT" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o "$DIST_DIR/ceresflows-flasher" ./cmd/flasher)
 
 echo "=== [3/4] Copying external assets ==="
