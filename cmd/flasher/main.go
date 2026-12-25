@@ -48,6 +48,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to bind %s: %v", addr, err)
 	}
+	port := ln.Addr().(*net.TCPAddr).Port
 	url := fmt.Sprintf("http://%s", ln.Addr().String())
 
 	shutdownCh := make(chan struct{}, 1)
@@ -59,6 +60,7 @@ func main() {
 	}
 
 	srv := api.NewServer(rootDir, reg, cliMgr, webdist.FS(), triggerExit)
+	srv.SetPort(port)
 	httpSrv := &http.Server{Handler: srv.Handler()}
 
 	go func() {

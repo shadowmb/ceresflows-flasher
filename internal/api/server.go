@@ -5,13 +5,17 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"io/fs"
+	"mime"
 	"net/http"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -25,12 +29,14 @@ import (
 
 // Server wires all REST endpoints, WebSocket streaming, external asset folders, and embedded UI.
 type Server struct {
-	rootDir  string
-	registry *boards.Registry
-	cliMgr   *cli.Manager
-	monitor  *cfserial.Monitor
-	webFS    fs.FS
-	onExit   func()
+	rootDir      string
+	registry     *boards.Registry
+	cliMgr       *cli.Manager
+	monitor      *cfserial.Monitor
+	webFS        fs.FS
+	onExit       func()
+	port         int
+	launchDriver func(path string) error
 
 	wsMu     sync.Mutex
 	wsConns  map[*websocket.Conn]struct{}
@@ -46,11 +52,22 @@ func NewServer(rootDir string, reg *boards.Registry, cliMgr *cli.Manager, webFS 
 		monitor:  cfserial.NewMonitor(),
 		webFS:    webFS,
 		onExit:   onExit,
-		wsConns:  make(map[*websocket.Conn]struct{}),
+		launchDriver: func(p string) error {
+			if runtime.GOOS == "windows" {
+				return exec.Command("cmd", "/c", "start", "", p).Start()
+			}
+			return nil
+		},
+		wsConns: make(map[*websocket.Conn]struct{}),
 		upgrader: websocket.Upgrader{
-			CheckOrigin: func(r *http.Request) bool { return true },
+			CheckOrigin: isMatchingOrigin,
 		},
 	}
+}
+
+// SetPort configures the exact listening TCP port allowed in the Host and Origin checks.
+func (s *Server) SetPort(port int) {
+	s.port = port
 }
 
 // Handler returns the root http.Handler.
@@ -116,7 +133,94 @@ func (s *Server) Handler() http.Handler {
 	// Embedded React SPA
 	mux.HandleFunc("/", s.handleSPA)
 
-	return mux
+	return s.protect(mux)
+}
+
+func (s *Server) isAllowedHost(host string) bool {
+	if s.port <= 0 {
+		return false
+	}
+	portStr := strconv.Itoa(s.port)
+	lower := strings.ToLower(host)
+	return lower == "127.0.0.1:"+portStr || lower == "localhost:"+portStr
+}
+
+func isMatchingOrigin(r *http.Request) bool {
+	origins := r.Header.Values("Origin")
+	if len(origins) != 1 {
+		return false
+	}
+	return origins[0] == "http://"+r.Host
+}
+
+func hasRequestBody(r *http.Request) bool {
+	if r.ContentLength < 0 || r.ContentLength > 0 {
+		return true
+	}
+	return len(r.TransferEncoding) > 0
+}
+
+func (s *Server) protect(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
+
+		if !s.isAllowedHost(r.Host) {
+			writeErr(w, http.StatusForbidden, "forbidden host")
+			return
+		}
+
+		reqPath := path.Clean(r.URL.Path)
+		if !strings.HasPrefix(reqPath, "/") {
+			reqPath = "/" + reqPath
+		}
+		isAPI := reqPath == "/api" || strings.HasPrefix(reqPath, "/api/")
+		isWS := reqPath == "/ws"
+
+		if isWS {
+			if !isMatchingOrigin(r) {
+				writeErr(w, http.StatusForbidden, "forbidden origin")
+				return
+			}
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		if isAPI {
+			if r.Method == http.MethodGet || r.Method == http.MethodHead {
+				if origins := r.Header.Values("Origin"); len(origins) > 0 && !isMatchingOrigin(r) {
+					writeErr(w, http.StatusForbidden, "forbidden origin")
+					return
+				}
+				if sfs := r.Header.Values("Sec-Fetch-Site"); len(sfs) > 0 {
+					if len(sfs) != 1 || (sfs[0] != "same-origin" && sfs[0] != "none") {
+						writeErr(w, http.StatusForbidden, "forbidden fetch site")
+						return
+					}
+				}
+			} else {
+				if !isMatchingOrigin(r) {
+					writeErr(w, http.StatusForbidden, "forbidden origin")
+					return
+				}
+				if hasRequestBody(r) {
+					mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+					if reqPath == "/api/libraries/import-zip" {
+						if err != nil || mediaType != "multipart/form-data" {
+							writeErr(w, http.StatusUnsupportedMediaType, "multipart/form-data required")
+							return
+						}
+					} else {
+						if err != nil || mediaType != "application/json" {
+							writeErr(w, http.StatusUnsupportedMediaType, "application/json required")
+							return
+						}
+					}
+				}
+			}
+		}
+
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (s *Server) broadcast(ev cli.FlashEvent) {
@@ -135,7 +239,10 @@ func (s *Server) broadcast(ev cli.FlashEvent) {
 }
 
 func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
-	conn, err := s.upgrader.Upgrade(w, r, nil)
+	respHeader := http.Header{
+		"Content-Security-Policy": []string{"frame-ancestors 'none'"},
+	}
+	conn, err := s.upgrader.Upgrade(w, r, respHeader)
 	if err != nil {
 		return
 	}
@@ -310,28 +417,143 @@ func (s *Server) handleDownloadExport(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, fullPath)
 }
 
+type driverEntry struct {
+	ID             string   `json:"id"`
+	Name           string   `json:"name"`
+	Chips          []string `json:"chips"`
+	VidPids        []string `json:"vid_pids"`
+	OS             string   `json:"os"`
+	LocalInstaller string   `json:"local_installer"`
+	MirrorURL      string   `json:"mirror_url,omitempty"`
+	SHA256         string   `json:"sha256,omitempty"`
+	DownloadURL    string   `json:"download_url"`
+	NotesEN        string   `json:"notes_en"`
+	NotesBG        string   `json:"notes_bg"`
+	LocalAvailable bool     `json:"local_available"`
+}
+
+type driversCatalog struct {
+	Drivers   []driverEntry     `json:"drivers"`
+	LinuxHelp map[string]string `json:"linux_help"`
+}
+
+func (s *Server) loadDriversCatalog() (driversCatalog, error) {
+	raw, err := os.ReadFile(filepath.Join(s.rootDir, "drivers", "drivers.json"))
+	if err != nil {
+		return driversCatalog{}, err
+	}
+	var doc driversCatalog
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return driversCatalog{}, err
+	}
+	return doc, nil
+}
+
+func (s *Server) findDriverByID(id string) (driverEntry, error) {
+	doc, err := s.loadDriversCatalog()
+	if err != nil {
+		return driverEntry{}, err
+	}
+	for _, d := range doc.Drivers {
+		if d.ID == id {
+			return d, nil
+		}
+	}
+	return driverEntry{}, os.ErrNotExist
+}
+
+func safeDriverFilename(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "", errors.New("driver filename is not configured")
+	}
+	base := filepath.Base(name)
+	if base == "" || base == "." || base == ".." || base == string(filepath.Separator) || base != name {
+		return "", errors.New("invalid driver filename in drivers.json")
+	}
+	return base, nil
+}
+
+func normalizeSHA256(expected string) (string, error) {
+	exp := strings.ToLower(strings.TrimSpace(expected))
+	if len(exp) != 64 {
+		return "", errors.New("missing or invalid SHA-256 hash in drivers.json")
+	}
+	if _, err := hex.DecodeString(exp); err != nil {
+		return "", errors.New("missing or invalid SHA-256 hash in drivers.json")
+	}
+	return exp, nil
+}
+
+func verifyFileSHA256(filePath, expectedHex string) error {
+	f, err := os.Open(filePath)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return err
+	}
+	got := hex.EncodeToString(h.Sum(nil))
+	if !strings.EqualFold(got, expectedHex) {
+		return errors.New("SHA-256 mismatch! Refusing to start installer for safety.")
+	}
+	return nil
+}
+
+func decodeDriverIDRequest(r *http.Request) (string, error) {
+	var req struct {
+		ID string `json:"id"`
+	}
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		return "", errors.New("only driver id is accepted")
+	}
+	req.ID = strings.TrimSpace(req.ID)
+	if req.ID == "" {
+		return "", errors.New("driver id required")
+	}
+	return req.ID, nil
+}
+
 func (s *Server) handleDriverDownload(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeErr(w, http.StatusMethodNotAllowed, "POST required")
 		return
 	}
-	var req struct {
-		MirrorURL string `json:"mirror_url"`
-		Filename  string `json:"filename"`
-		SHA256    string `json:"sha256"`
-		Launch    bool   `json:"launch"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.MirrorURL == "" || req.Filename == "" {
-		writeErr(w, http.StatusBadRequest, "mirror_url and filename required")
+	id, err := decodeDriverIDRequest(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	safeName := filepath.Base(req.Filename)
-	dstDir := filepath.Join(s.rootDir, "drivers")
-	_ = os.MkdirAll(dstDir, 0o755)
-	dstPath := filepath.Join(dstDir, safeName)
+	drv, err := s.findDriverByID(id)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			writeErr(w, http.StatusNotFound, "unknown driver id")
+			return
+		}
+		writeErr(w, http.StatusInternalServerError, "failed to load drivers catalog: "+err.Error())
+		return
+	}
+	safeName, err := safeDriverFilename(drv.LocalInstaller)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if strings.TrimSpace(drv.MirrorURL) == "" {
+		writeErr(w, http.StatusBadRequest, "driver mirror URL is not configured")
+		return
+	}
+	expectedSHA, err := normalizeSHA256(drv.SHA256)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
 
 	client := &http.Client{Timeout: 90 * time.Second}
-	resp, err := client.Get(req.MirrorURL)
+	resp, err := client.Get(drv.MirrorURL)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, "download failed: "+err.Error())
 		return
@@ -346,20 +568,51 @@ func (s *Server) handleDriverDownload(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if req.SHA256 != "" {
-		sum := sha256.Sum256(data)
-		got := hex.EncodeToString(sum[:])
-		if !strings.EqualFold(got, strings.TrimSpace(req.SHA256)) {
-			writeErr(w, http.StatusBadRequest, "SHA-256 mismatch! Download aborted for safety.")
-			return
-		}
+	sum := sha256.Sum256(data)
+	got := hex.EncodeToString(sum[:])
+	if !strings.EqualFold(got, expectedSHA) {
+		writeErr(w, http.StatusBadRequest, "SHA-256 mismatch! Download aborted for safety.")
+		return
 	}
-	if err := os.WriteFile(dstPath, data, 0o644); err != nil {
+
+	dstDir := filepath.Join(s.rootDir, "drivers")
+	if err := os.MkdirAll(dstDir, 0o755); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if req.Launch && runtime.GOOS == "windows" {
-		_ = exec.Command("cmd", "/c", "start", "", dstPath).Start()
+	dstPath := filepath.Join(dstDir, safeName)
+	tmpFile, err := os.CreateTemp(dstDir, ".driver-download-*")
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	tmpPath := tmpFile.Name()
+	if _, err := tmpFile.Write(data); err != nil {
+		_ = tmpFile.Close()
+		_ = os.Remove(tmpPath)
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err := tmpFile.Close(); err != nil {
+		_ = os.Remove(tmpPath)
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err := os.Chmod(tmpPath, 0o644); err != nil {
+		_ = os.Remove(tmpPath)
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err := os.Rename(tmpPath, dstPath); err != nil {
+		_ = os.Remove(tmpPath)
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if s.launchDriver != nil {
+		if err := s.launchDriver(dstPath); err != nil {
+			writeErr(w, http.StatusInternalServerError, "failed to start installer: "+err.Error())
+			return
+		}
 	}
 	writeOK(w, map[string]any{"downloaded": true, "filename": safeName})
 }
@@ -648,29 +901,11 @@ func (s *Server) handleLibraryImportZip(w http.ResponseWriter, r *http.Request) 
 
 func (s *Server) handleDrivers(w http.ResponseWriter, r *http.Request) {
 	driversDir := filepath.Join(s.rootDir, "drivers")
-	raw, err := os.ReadFile(filepath.Join(driversDir, "drivers.json"))
+	doc, err := s.loadDriversCatalog()
 	if err != nil {
 		writeOK(w, map[string]any{"drivers": []any{}, "os": runtime.GOOS})
 		return
 	}
-	var doc struct {
-		Drivers []struct {
-			ID             string   `json:"id"`
-			Name           string   `json:"name"`
-			Chips          []string `json:"chips"`
-			VidPids        []string `json:"vid_pids"`
-			OS             string   `json:"os"`
-			LocalInstaller string   `json:"local_installer"`
-			MirrorURL      string   `json:"mirror_url,omitempty"`
-			SHA256         string   `json:"sha256,omitempty"`
-			DownloadURL    string   `json:"download_url"`
-			NotesEN        string   `json:"notes_en"`
-			NotesBG        string   `json:"notes_bg"`
-			LocalAvailable bool     `json:"local_available"`
-		} `json:"drivers"`
-		LinuxHelp map[string]string `json:"linux_help"`
-	}
-	_ = json.Unmarshal(raw, &doc)
 	for i := range doc.Drivers {
 		if doc.Drivers[i].LocalInstaller != "" {
 			p := filepath.Join(driversDir, filepath.Base(doc.Drivers[i].LocalInstaller))
@@ -699,21 +934,44 @@ func (s *Server) handleDriverLaunch(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusMethodNotAllowed, "POST required")
 		return
 	}
-	var req struct {
-		Filename string `json:"filename"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Filename == "" {
-		writeErr(w, http.StatusBadRequest, "filename required")
+	id, err := decodeDriverIDRequest(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	safeName := filepath.Base(req.Filename)
+	drv, err := s.findDriverByID(id)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			writeErr(w, http.StatusNotFound, "unknown driver id")
+			return
+		}
+		writeErr(w, http.StatusInternalServerError, "failed to load drivers catalog: "+err.Error())
+		return
+	}
+	safeName, err := safeDriverFilename(drv.LocalInstaller)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	expectedSHA, err := normalizeSHA256(drv.SHA256)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	fullPath := filepath.Join(s.rootDir, "drivers", safeName)
 	if info, err := os.Stat(fullPath); err != nil || info.IsDir() {
 		writeErr(w, http.StatusNotFound, "local driver installer not found")
 		return
 	}
-	if runtime.GOOS == "windows" {
-		_ = exec.Command("cmd", "/c", "start", "", fullPath).Start()
+	if err := verifyFileSHA256(fullPath, expectedSHA); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if s.launchDriver != nil {
+		if err := s.launchDriver(fullPath); err != nil {
+			writeErr(w, http.StatusInternalServerError, "failed to start installer: "+err.Error())
+			return
+		}
 	}
 	writeOK(w, map[string]bool{"launched": true})
 }

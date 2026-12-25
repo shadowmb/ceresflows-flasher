@@ -11,11 +11,28 @@ export default defineConfig({
   server: {
     port: 5179,
     proxy: {
-      '/api': 'http://127.0.0.1:8765',
-      '/boards-assets': 'http://127.0.0.1:8765',
+      '/api': {
+        target: 'http://127.0.0.1:8765',
+        changeOrigin: true,
+        configure: (proxy) => {
+          proxy.on('proxyReq', (proxyReq) => {
+            proxyReq.setHeader('Origin', 'http://127.0.0.1:8765');
+          });
+        },
+      },
+      '/boards-assets': {
+        target: 'http://127.0.0.1:8765',
+        changeOrigin: true,
+      },
       '/ws': {
         target: 'ws://127.0.0.1:8765',
         ws: true,
+        changeOrigin: true,
+        configure: (proxy) => {
+          proxy.on('proxyReqWs', (proxyReq) => {
+            proxyReq.setHeader('Origin', 'http://127.0.0.1:8765');
+          });
+        },
       },
     },
   },

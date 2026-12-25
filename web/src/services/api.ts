@@ -110,17 +110,17 @@ export const api = {
     });
   },
   getDrivers: () => request<DriversPayload>('/api/drivers'),
-  launchDriver: (filename: string) =>
+  launchDriver: (id: string) =>
     request<{ launched: boolean }>('/api/drivers/launch', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filename }),
+      body: JSON.stringify({ id }),
     }),
-  downloadDriver: (mirror_url: string, filename: string, sha256: string, launch: boolean) =>
+  downloadDriver: (id: string) =>
     request<{ downloaded: boolean; filename: string }>('/api/drivers/download', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mirror_url, filename, sha256, launch }),
+      body: JSON.stringify({ id }),
     }),
   openDriversFolder: () => request<{ opened: boolean }>('/api/drivers/open-folder', { method: 'POST' }),
   getCommandPresets: () => request<CommandPreset[]>('/api/presets/commands'),

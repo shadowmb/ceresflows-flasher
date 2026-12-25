@@ -25,14 +25,23 @@ export const DriversModal: React.FC<Props> = ({ open, onClose }) => {
 
   if (!open) return null;
 
-  const handleMirrorDownload = async (id: string, mirrorUrl: string, filename: string, sha256: string) => {
+  const handleLaunch = async (id: string) => {
+    setDlError('');
+    try {
+      await api.launchDriver(id);
+    } catch (e: unknown) {
+      setDlError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const handleMirrorDownload = async (id: string) => {
     setDownloadingId(id);
     setDlError('');
     try {
-      await api.downloadDriver(mirrorUrl, filename, sha256, true);
+      await api.downloadDriver(id);
       reload();
     } catch (e: unknown) {
-      setDlError(String(e));
+      setDlError(e instanceof Error ? e.message : String(e));
     } finally {
       setDownloadingId('');
     }
@@ -83,7 +92,7 @@ export const DriversModal: React.FC<Props> = ({ open, onClose }) => {
               <div className="flex shrink-0 flex-wrap gap-2">
                 {drv.local_available ? (
                   <button
-                    onClick={() => api.launchDriver(drv.local_installer)}
+                    onClick={() => handleLaunch(drv.id)}
                     className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5" /> {t('drivers.install_local')}
@@ -93,9 +102,7 @@ export const DriversModal: React.FC<Props> = ({ open, onClose }) => {
                     {drv.mirror_url && (
                       <button
                         disabled={downloadingId === drv.id}
-                        onClick={() =>
-                          handleMirrorDownload(drv.id, drv.mirror_url!, drv.local_installer, drv.sha256 || '')
-                        }
+                        onClick={() => handleMirrorDownload(drv.id)}
                         className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                       >
                         {downloadingId === drv.id ? (

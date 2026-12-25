@@ -2,6 +2,10 @@
 
 All notable changes to **CeresFlows Firmware Flasher** are documented in this file.
 
+## [1.4.3] - 25-12-2026
+### Security
+- The Flasher now accepts requests only from its own page. Driver installers are downloaded only from the built-in list and are always checked before they start. Please update.
+
 ## [1.4.2] - 10-12-2026
 ### Added
 - **Default Bus Pins (`default_pins`) from CeresFlows Templates:** Added default I2C (`SDA`/`SCL`) and UART/RS485 (`RX`/`TX`, label) GPIO mappings to `boards/<id>/board.json` for all supported controllers.
